@@ -255,7 +255,8 @@ public abstract class WnMailRecieving implements Runnable {
         String mailParentPath = Wfiles.getParent(mailAbsPath);
         String mailFileName = Wfiles.getName(mailAbsPath);
         WnObj oMailDir = sys.io.createIfNoExists(null, mailParentPath, WnRace.DIR);
-        WnObj oMail = sys.io.create(oMailDir, mailFileName, WnRace.FILE);
+        // 邮件元数据较多，重收时删除重建，不复用旧对象
+        WnObj oMail = sys.io.createIfExists(oMailDir, mailFileName, WnRace.FILE);
 
         // 写入对象元数据
         sys.io.appendMeta(oMail, meta);
@@ -289,7 +290,8 @@ public abstract class WnMailRecieving implements Runnable {
                     String pPath = Wfiles.getParent(atAbsPath);
                     String atName = Wfiles.getName(atAbsPath);
                     WnObj oAtP = sys.io.createIfNoExists(null, pPath, WnRace.DIR);
-                    WnObj oAtt = sys.io.create(oAtP, atName, WnRace.FILE);
+                    // 附件对象可复用，存在就直接覆盖内容
+                    WnObj oAtt = sys.io.createIfNoExists(oAtP, atName, WnRace.FILE);
                     byte[] data = att.getData();
                     sys.io.writeBytes(oAtt, data);
                     attachmentIds.add(oAtt.id());
