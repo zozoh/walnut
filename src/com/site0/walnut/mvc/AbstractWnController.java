@@ -13,6 +13,7 @@ import com.site0.walnut.ext.sys.cron.WnSysCronApi;
 import com.site0.walnut.ext.sys.schedule.WnSysScheduleApi;
 import com.site0.walnut.ext.sys.task.WnSysTaskApi;
 import com.site0.walnut.impl.box.JvmExecutorFactory;
+import com.site0.walnut.log.WnLog;
 import com.site0.walnut.login.WnLoginApi;
 import com.site0.walnut.util.Wlang;
 import com.site0.walnut.util.Wlog;
@@ -20,19 +21,21 @@ import com.site0.walnut.util.Ws;
 import com.site0.walnut.util.WnConfig;
 
 /**
- * 控制器公共基类：对照旧 <code>AbstractWnModule</code>/<code>WnRun</code>，提供
- * mimes / 服务访问 / 请求绑定与错误视图 helper。服务通过 ctx 取用；
- * 新 controller 继承本类，<b>不继承旧基类</b>。
+ * 控制器公共基类：对照旧 <code>AbstractWnModule</code>/<code>WnRun</code>，提供 mimes / 服务访问 / 请求绑定与错误视图
+ * helper。服务通过 ctx 取用； 新 controller 继承本类，<b>不继承旧基类</b>。
  *
  * <h2>与旧基类的区别</h2>
- * <p>旧 <code>AbstractWnModule</code> 通过 Nutz <code>@Inject</code> 把服务注入为实例字段，
- * 并依赖 <code>HttpServletRequest</code>。本基类<b>不持有服务字段、不依赖 Servlet API</b>：
- * 服务能力通过每请求的 {@link WnMvcContext} 按需取用（见各 helper 的 Javadoc）。</p>
+ * <p>
+ * 旧 <code>AbstractWnModule</code> 通过 Nutz <code>@Inject</code> 把服务注入为实例字段， 并依赖
+ * <code>HttpServletRequest</code>。本基类<b>不持有服务字段、不依赖 Servlet API</b>： 服务能力通过每请求的
+ * {@link WnMvcContext} 按需取用（见各 helper 的 Javadoc）。
+ * </p>
  *
  * <h2>线程模型</h2>
- * <p>子类实例由 {@link WnMvcFactory} <b>每请求 born 一个新实例</b>（即用即弃）；本基类不声明
- * 任何可变实例字段，实例之间零共享。子类若需常量（如默认值）必须是 <code>static final</code>
- * 或不可变对象。</p>
+ * <p>
+ * 子类实例由 {@link WnMvcFactory} <b>每请求 born 一个新实例</b>（即用即弃）；本基类不声明 任何可变实例字段，实例之间零共享。子类若需常量（如默认值）必须是
+ * <code>static final</code> 或不可变对象。
+ * </p>
  */
 public abstract class AbstractWnController implements WnMvcController {
 
@@ -121,16 +124,18 @@ public abstract class AbstractWnController implements WnMvcController {
         NutMap params = new NutMap();
         params.putAll(req.queryStringMap());
         String type = req.getContentType();
-        if (null != type && type.toLowerCase(java.util.Locale.ROOT)
-                                .startsWith("application/x-www-form-urlencoded")) {
+        if (null != type
+            && type.toLowerCase(java.util.Locale.ROOT)
+                .startsWith("application/x-www-form-urlencoded")) {
             req.getInputParams().forEach((key, value) -> {
                 if (!params.containsKey(key)) {
                     params.put(key, value);
-                }
-                else {
+                } else {
                     Object first = params.get(key);
-                    String[] a = first instanceof String[] ? (String[]) first : new String[]{first.toString()};
-                    String[] b = value instanceof String[] ? (String[]) value : new String[]{value.toString()};
+                    String[] a = first instanceof String[] ? (String[]) first
+                                                           : new String[]{first.toString()};
+                    String[] b = value instanceof String[] ? (String[]) value
+                                                           : new String[]{value.toString()};
                     String[] both = java.util.Arrays.copyOf(a, a.length + b.length);
                     System.arraycopy(b, 0, both, a.length, b.length);
                     params.put(key, both);
@@ -162,7 +167,8 @@ public abstract class AbstractWnController implements WnMvcController {
     }
 
     protected String arg(WnMvcContext ctx, int index) {
-        return ctx.request().getPathArgs().size() > index ? ctx.request().getPathArgs().get(index) : null;
+        return ctx.request().getPathArgs().size() > index ? ctx.request().getPathArgs().get(index)
+                                                          : null;
     }
 
     protected String attr(WnMvcContext ctx, String name) {
@@ -178,8 +184,10 @@ public abstract class AbstractWnController implements WnMvcController {
         if (Er.wrap(e) != e)
             throw e;
         String code = Er.wrap(e).getKey();
-        Wlog.getAPP().warnf("App request rejected: %s", code);
-        return WnMvcView.ajax(code, code);
+        WnLog log = Wlog.getAPP();
+        String errMsg = String.format("App request rejected: %s", code);
+        log.warnf(errMsg, e);
+        return WnMvcView.ajax(code, e.toString());
     }
 
     // ======================================================================

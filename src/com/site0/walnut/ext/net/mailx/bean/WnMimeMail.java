@@ -151,9 +151,8 @@ public class WnMimeMail extends WnMail {
                 this.bodyParts = new ArrayList<>(n);
                 for (int i = 0; i < n; i++) {
                     /*
-                     * text/plain; charset=gb18030 text/html; charset=gb18030
-                     * multipart/alternative; application/octet-stream;
-                     * charset=gb18030;
+                     * text/plain; charset=gb18030 text/html; charset=gb18030 multipart/alternative;
+                     * application/octet-stream; charset=gb18030;
                      */
                     BodyPart part = mparts.getBodyPart(i);
                     WnMailPart mp = new WnMailPart(part, asContent);
@@ -280,8 +279,7 @@ public class WnMimeMail extends WnMail {
     public String dumpString(boolean showHeader) {
         String HR = Ws.repeat('-', 40);
         String HR2 = Ws.repeat('.', 40);
-        List<String> ss = Wlang
-            .list(String.format("%s Email", this.getType().name()));
+        List<String> ss = Wlang.list(String.format("%s Email", this.getType().name()));
         ss.add(HR);
         ss.add(String.format("[%s]%s %s",
                              number,
@@ -402,6 +400,10 @@ public class WnMimeMail extends WnMail {
 
     public void setContentType(String contentType) {
         this.contentType = Mailx.evalContentType(contentType, this.attrs);
+    }
+
+    public List<WnMailPart> getBodyParts() {
+        return this.bodyParts;
     }
 
 }

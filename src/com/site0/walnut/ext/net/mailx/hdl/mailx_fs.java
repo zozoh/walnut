@@ -65,9 +65,19 @@ public class mailx_fs extends MailxFilter {
 
         // 得到收件箱文件夹名称
         String inbox = fc.config.fs.getInboxpPrefix(params.val(0));
+
         // 列出全部未处理邮件
         List<WnObj> list = sys.io.getChildren(oSrcDir, inbox);
         int N = list.size();
+        LOG(sys,
+            debug,
+            "mailx_fs: N=%s; oSrcDir=%s; srcDir=%s; inbox=%s;  taTmpl=%s;",
+            N,
+            oSrcDir.toString(),
+            srcDir,
+            inbox,
+            taTmpl);
+
         // 循环处理消息
         Vector<WnObj> outputs = new Vector<>(N); // 如果输出为数据集，输出目标记录在这里
 
@@ -75,6 +85,7 @@ public class mailx_fs extends MailxFilter {
         for (int i = 0; i < N; i++) {
             try {
                 WnObj o = list.get(i);
+                LOG(sys, debug, "mailx_fs_loop: i=%s; o=%s", i, o.toString());
                 // 它会自己在构造函数里创建一个空的 Session
                 WnMailRawRecieving rv = new WnMailRawRecieving();
                 rv.mimeText = sys.io.readText(o);
@@ -100,16 +111,17 @@ public class mailx_fs extends MailxFilter {
                 // 移动到归档文件夹
                 WnMimeMail mail = rv.getMimeMail();
                 String newKeyFmt = fc.config.fs.getArchivePrefix();
+                LOG(sys, debug, "mailx_fs_loop: i=%s; newKeyFmt=%s", i, newKeyFmt);
                 if (null != mail && !Ws.isBlank(newKeyFmt)) {
                     Date raDate = mail.getReceiveAtDate();
                     String newKey = Wtime.format(raDate, newKeyFmt);
-                    String newPath = Wn
-                        .appendPath(fc.config.fs.getHome(), newKey, o.name());
+                    String newPath = Wn.appendPath(fc.config.fs.getHome(), newKey, o.name());
                     String aph = Wn.normalizeFullPath(newPath, sys);
                     sys.io.move(o, aph);
                     LOG(sys,
                         debug,
-                        "     move to archive, o.id=%s => %s",
+                        "mailx_fs_loop: i=%s; move to archive, o.id=%s => %s",
+                        i,
                         o.id(),
                         aph);
                 }
@@ -121,11 +133,7 @@ public class mailx_fs extends MailxFilter {
         }
 
         sw.stop();
-        LOG(sys,
-            debug,
-            "mailx_fs: Receiving done in %s: N=%d",
-            sw.toString(),
-            N);
+        LOG(sys, debug, "mailx_fs: Receiving done in %s: N=%d", sw.toString(), N);
 
         // 输出
         if (isJson) {

@@ -13,6 +13,7 @@ import com.site0.walnut.util.Wlang;
 import com.site0.walnut.util.Wn;
 import com.site0.walnut.api.bean.WnApp;
 import com.site0.walnut.web2.controller.app.WnAppRespOpsWrapper;
+import com.site0.walnut.web2.controller.app.WnAppService;
 import com.site0.walnut.web2.controller.app.WnHttpRespStatusSetter;
 
 public abstract class AbstractAppController extends AbstractWnController {
@@ -63,7 +64,8 @@ public abstract class AbstractAppController extends AbstractWnController {
             out.setForceFlush(true);
             err.setForceFlush(true);
         }
-        services(ctx).getAppService().runCommand(app, metaOutputSeparator, PWD, cmdText, out, err, ins);
+        WnAppService apps = services(ctx).getAppService();
+        apps.runCommand(app, metaOutputSeparator, PWD, cmdText, out, err, ins);
         return WnMvcView.none();
     }
 }

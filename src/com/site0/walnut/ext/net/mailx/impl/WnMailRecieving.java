@@ -88,10 +88,7 @@ public abstract class WnMailRecieving implements Runnable {
         }
         catch (MessagingException e) {
             String str = String
-                .format("Error raised MailRecieving: i=%s, N=%s, msg=%s",
-                        i,
-                        N,
-                        dump_mail_msg());
+                .format("Error raised MailRecieving: i=%s, N=%s, msg=%s", i, N, dump_mail_msg());
             log.warn(str, e);
         }
     }
@@ -141,8 +138,7 @@ public abstract class WnMailRecieving implements Runnable {
             // 如果解密失败，尝试 fallback
             catch (RuntimeException e) {
                 if (fc.mail.hasFallbackSecurity()) {
-                    SmimeKey smimeKey = preparePkcs7SmimeKey(fc.mail
-                        .getFallbackSecurity());
+                    SmimeKey smimeKey = preparePkcs7SmimeKey(fc.mail.getFallbackSecurity());
                     mail = new WnMimePkcs12Mail(session, smimeKey);
                     mail.fromMessage(msg, asContent);
                 }
@@ -161,14 +157,12 @@ public abstract class WnMailRecieving implements Runnable {
 
     protected SmimeKey preparePkcs7SmimeKey(WnMailSecurity secu) {
         Pkcs12Config pkcs12 = Mailx.createPkcs12Config(sys, secu);
-        ByteArrayInputStream storeIns = new ByteArrayInputStream(pkcs12
-            .getPkcs12StoreData());
+        ByteArrayInputStream storeIns = new ByteArrayInputStream(pkcs12.getPkcs12StoreData());
         char[] storePasswd = pkcs12.getStorePassword();
         SmimeKeyStore keyStore = new SmimeKeyStore(storeIns, storePasswd);
         String keyAlias = secu.getSign().getKeyAlias();
         String keyPasswd = secu.getSign().getKeyPassword();
-        SmimeKey smimeKey = keyStore.getPrivateKey(keyAlias,
-                                                   keyPasswd.toCharArray());
+        SmimeKey smimeKey = keyStore.getPrivateKey(keyAlias, keyPasswd.toCharArray());
         return smimeKey;
     }
 
@@ -177,9 +171,10 @@ public abstract class WnMailRecieving implements Runnable {
         // LOG(sys, debug, "%d/%d) %s", i, N, mail.toBrief());
         LOG(sys,
             debug,
-            "__create_mail_obj i=%d, N=%d, mailBrief=%s",
+            "mailx_fs_loop: i=%d/%d; create_mail_obj: asContent=%s, mailBrief=%s",
             i,
             N,
+            asContent,
             mail.toBrief());
         NutMap meta = mail.toMeta(showHeader);
         meta.put("tp", "txt");
@@ -196,6 +191,12 @@ public abstract class WnMailRecieving implements Runnable {
             // 采用最后一个文本
             WnMailPart textPart = textCans.get(textCans.size() - 1);
             String mime = textPart.getContentType();
+            LOG(sys,
+                debug,
+                "mailx_fs_loop: i=%d/%d; create_mail_obj: textPart.mime=%s",
+                i,
+                N,
+                mime);
             if ("text/html".equals(mime)) {
                 meta.put("mime", "text/html");
                 meta.put("tp", "html");
@@ -209,29 +210,60 @@ public abstract class WnMailRecieving implements Runnable {
             }
             text = textPart.getContent();
         }
+        // 如果木有，就打印一下
+        else {
+            LOG(sys, debug, "mailx_fs_loop: i=%d/%d; create_mail_obj: textCans is empty", i, N);
+            List<WnMailPart> bodyParts = mail.getBodyParts();
+            if (null == bodyParts) {
+                LOG(sys,
+                    debug,
+                    "mailx_fs_loop: i=%d/%d; create_mail_obj: because of bodyParts is null",
+                    i,
+                    N);
+            } else if (bodyParts.isEmpty()) {
+                LOG(sys,
+                    debug,
+                    "mailx_fs_loop: i=%d/%d; create_mail_obj: because of bodyParts is empty",
+                    i,
+                    N);
+            } else {
+                LOG(sys,
+                    debug,
+                    "mailx_fs_loop: i=%d/%d; create_mail_obj: because NOT '%s' in bodyParts.len=%d",
+                    i,
+                    N,
+                    asContent,
+                    bodyParts.size());
+                int x = 0;
+                for (WnMailPart mp : bodyParts) {
+                    LOG(sys,
+                        debug,
+                        "mailx_fs_loop: i=%d/%d; create_mail_obj: part[%d], contentType=%s, headers=%s",
+                        i,
+                        N,
+                        x,
+                        mp.getContentType(),
+                        Json.toJson(mp.getHeaders()));
+                    x++;
+                }
+            }
+        }
 
         // 准备目标路径，并创建对象
         String mailPath = taTmpl.render(meta);
         String mailAbsPath = Wn.normalizeFullPath(mailPath, sys, false);
         String mailParentPath = Wfiles.getParent(mailAbsPath);
         String mailFileName = Wfiles.getName(mailAbsPath);
-        WnObj oMailDir = sys.io
-            .createIfNoExists(null, mailParentPath, WnRace.DIR);
+        WnObj oMailDir = sys.io.createIfNoExists(null, mailParentPath, WnRace.DIR);
         WnObj oMail = sys.io.create(oMailDir, mailFileName, WnRace.FILE);
 
         // 写入对象元数据
         sys.io.appendMeta(oMail, meta);
-        LOG(sys,
-            debug,
-            "     Mail-Recieving appendMeta: %s",
-            Json.toJson(meta));
+        LOG(sys, debug, "     Mail-Recieving appendMeta: %s", Json.toJson(meta));
         // 写入正文
         if (null != text) {
             sys.io.writeText(oMail, text);
-            LOG(sys,
-                debug,
-                "     Mail-Recieving writeText: len=%s",
-                text.length());
+            LOG(sys, debug, "     Mail-Recieving writeText: len=%s", text.length());
         } else {
             LOG(sys, debug, "     Mail-Recieving writeText: text is null");
         }
@@ -253,25 +285,17 @@ public abstract class WnMailRecieving implements Runnable {
                     ctx.attach(oMail);
                     String atPath = attachmentTmpl.render(ctx);
                     String atAbsPath = Wn.normalizeFullPath(atPath, sys, false);
-                    LOG(sys,
-                        debug,
-                        "     add attachment x=%d, fnm=%s => %s",
-                        x,
-                        fnm,
-                        atAbsPath);
+                    LOG(sys, debug, "     add attachment x=%d, fnm=%s => %s", x, fnm, atAbsPath);
                     String pPath = Wfiles.getParent(atAbsPath);
                     String atName = Wfiles.getName(atAbsPath);
-                    WnObj oAtP = sys.io
-                        .createIfNoExists(null, pPath, WnRace.DIR);
+                    WnObj oAtP = sys.io.createIfNoExists(null, pPath, WnRace.DIR);
                     WnObj oAtt = sys.io.create(oAtP, atName, WnRace.FILE);
                     byte[] data = att.getData();
                     sys.io.writeBytes(oAtt, data);
                     attachmentIds.add(oAtt.id());
                 }
                 if (attachmentIds.size() > 0) {
-                    sys.io.appendMeta(oMail,
-                                      new NutMap("msg_attachments",
-                                                 attachmentIds));
+                    sys.io.appendMeta(oMail, new NutMap("msg_attachments", attachmentIds));
                 }
             }
         }

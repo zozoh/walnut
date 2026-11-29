@@ -33,7 +33,7 @@ public class MailFSConfig {
 
     public String getInboxpPrefix(String inboxName) {
         String re = Ws.sBlank(inboxName, this.getInbox());
-        if (!re.endsWith("re")) {
+        if (!re.endsWith("/")) {
             return re + "/";
         }
         return re;
