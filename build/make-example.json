@@ -3,13 +3,35 @@
   "JAVA_HOME": "",
   "MVN_CMD": "mvn",
   "APP_PORT": 7709,
+  "APP_MODULE_SYS_LOGIN": "PASSWD_ONLY",
+  "APP_MODULE_DMN_LOGIN": "PASSWD_ONLY",
   "REDIS_SERVER": "",
   "REDIS_SERVER_示例1_exe": "D:/opt/redis/redis-server.exe",
   "REDIS_SERVER_示例2_docker": "Docker:redis<sha256:bdff4838c1724f55f04852d219ee7590256297e8fa3996d38785fe76fae9ee72>=wn4j-redis-L2",
+  "TI_SRC": "",
+  "WEB_LOCAL_AT": "",
+  "LOG_DIR": "",
+  "ROOT_FULL": false,
+  "DEPS_IMAGE": "",
   "IMG_TAG": "latest",
   "UP_HOST": "ccr.ccs.tencentyun.com",
   "UP_CORE": "/site0/wn4j",
   "UP_DEPS": "/site0/wn4jdeps",
   "UP_ACC": "",
-  "UP_PWD_AT": ""
+  "UP_PWD_AT": "",
+  "mongo": {
+    "host": "127.0.0.1",
+    "port": 27017,
+    "db": "walnut_wn4j",
+    "usr": "",
+    "passwd": ""
+  },
+  "redis": {
+    "host": "127.0.0.1",
+    "port": 6379,
+    "db": 9,
+    "passwd": ""
+  },
+  "buck": "auto",
+  "swap": "auto"
 }

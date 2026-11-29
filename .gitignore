@@ -27,9 +27,8 @@ walnut.iml
 .classpath
 .project
 
-# 构建的个人配置（模板 make-example.json / build-example.rs.json 照常提交）
+# 构建的个人配置（模板 make-example.json 照常提交）
 /build/make.json
-/build/build.rs.json
 /build/__pycache__/
 
 # 仓库根 .at：二级启动的数据家与智能体私有内容，整体不提交

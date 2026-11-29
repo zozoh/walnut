@@ -6,7 +6,10 @@ build/wn4j-make.py — Walnut 构建脚本
 契约见 wn-doc/public/atest/reference/10-at-build.md。
 
 用法:
-    python build/wn4j-make.py            # 默认: 编译(mvn) + 打包(dist) + 校验
+    export WN4J_MAKE_JSON=~/git/github/walnut/build/make.json   # 必须先设
+    python build/wn4j-make.py            # = --info: 只打印编译配置，不执行任何步骤
+    python build/wn4j-make.py --info     # 同上
+    python build/wn4j-make.py --git      # 仅拉代码（git pull --ff-only）
     python build/wn4j-make.py --mvn      # 仅编译核心包
     python build/wn4j-make.py --dist     # 仅打包 dist（要求已编译过）
     python build/wn4j-make.py --clear    # 清理 dist 与 target
@@ -14,47 +17,51 @@ build/wn4j-make.py — Walnut 构建脚本
     python build/wn4j-make.py --upload   # 上传镜像到仓库
     python build/wn4j-make.py --push     # = --docker + --upload
     python build/wn4j-make.py --all      # clear + mvn + dist + docker + upload
-    --config/-f <file>                   # 指定配置文件
+    python build/wn4j-make.py --all --git  # 加拉代码 = pull + 编译打包 + 推镜像
+    步骤开关可叠加，统一按 git → clear → mvn → dist → docker → upload 顺序执行。
 
     产物同时带 start.cmd/stop.cmd（Windows 测试实例）与 start.sh/stop.sh
     （Linux 镜像：Dockerfile 的 CMD 就是 sbin/start.sh），两边都能用。
 
 配置:
-    build/make.json         个人配置（.gitignore，不出现在仓库里）
-    build/make-example.json 共享模板（make.json 缺失时回退）
-    build/build.rs.json     运行时服务配置 mongo/redis/桶（.gitignore，打包 dist 必需，
-                            缺失即报错；模板见 build/build-example.rs.json）
-    make.json 的 REDIS_SERVER: 私有 redis 来源；非空 = 产物生成
-                            start/stop_with_redis.cmd 测试脚本（2/3 级完全数据
-                            隔离用），并把来源烘焙进脚本；留空 = 不生成。
-                            两种形态:
-                              exe 路径    D:/opt/redis/redis-server.exe
-                              Docker 镜像 Docker:<镜像名><sha256:...>=<容器名>
-                              例 Docker:redis<sha256:bdff...>=wn4j-redis-L2
-    make.json 的 APP_PORT:    二级启动的默认端口（缺省 7709），构建时经
-                            web_local.properties 模板的 @APP_PORT@ 占位注入
-                            产物 conf。不用 8080：那是开发者 IDE 实例的常用
-                            端口，撞车时二级实例会 BindException
-    make.json 的 TI_SRC:       Ti 仓库的 src 目录；非空 = 额外拷成 dist/titanium
-                            （镜像 Dockerfile 里 ADD ./titanium，出镜像必须给）
-    make.json 的 WEB_LOCAL_AT: 部署用的 web_local.properties；非空 = 直接用它做
-                            产物 conf（跳过模板生成）。镜像里的 buck/init-mnt
-                            都是容器内路径，跟构建机绝对路径不同，必须单独给；
-                            此时 build.rs.json 不再必需
-    make.json 的 LOG_DIR:      log4j2 的日志目录；缺省 <工作区根 .at>/walnut/log
-                            （Windows 测试实例），镜像里应给 /var/log/walnut
-    make.json 的 ROOT_FULL:    true = 整份拷 ROOT（jsbin/rs/sys/site_example）。
-                            出镜像必须开：部署 conf 会挂 /opt/mnt/walnut/jsbin
-                            与 /opt/mnt/walnut/rs/*，缺了静态资源全 404
-    make.json 的 DEPS_IMAGE:   构建依赖层镜像用的「带 JDK 的基础镜像」—— 连不上
-                            Docker Hub 时指一个内网镜像来替代 openjdk:17，
-                            例 ccr.ccs.tencentyun.com/site0/wn4jdeps:latest
-                            （依赖层仍用本次 dist/deps 重建，旧 jar 先清掉）
+    make.json 的路径只从环境变量 WN4J_MAKE_JSON 取；没设即报错，
+    不读脚本目录，也不回退 make-example.json（它只是给人抄的模板）。
+
+    运行时服务（mongo / redis / buck / swap）也在 make.json 里，不再用 build.rs.json。
+    主要键：OUT_DIST / JAVA_HOME / MVN_CMD / APP_PORT / APP_MODULE_SYS_LOGIN /
+    APP_MODULE_DMN_LOGIN / REDIS_SERVER / TI_SRC / WEB_LOCAL_AT / LOG_DIR /
+    ROOT_FULL / DEPS_IMAGE / IMG_TAG / UP_HOST / UP_CORE / UP_DEPS / UP_ACC /
+    UP_PWD_AT / mongo{} / redis{} / buck / swap
+    其它键:
+      REDIS_SERVER   私有 redis 来源；非空 = 产物生成 start/stop_with_redis.cmd
+                     （2/3 级完全数据隔离用），并把来源烘焙进脚本；留空 = 不生成。
+                     两种形态:
+                       exe 路径     D:/opt/redis/redis-server.exe
+                       Docker 镜像  Docker:<镜像名><sha256:...>=<容器名>
+                     例 Docker:redis<sha256:bdff...>=wn4j-redis-L2
+      APP_PORT       二级启动的默认端口（缺省 7709），经模板 @APP_PORT@ 注入产物 conf。
+                     不用 8080：那是开发者 IDE 实例的常用端口，撞车会 BindException
+      APP_MODULE_SYS_LOGIN / APP_MODULE_DMN_LOGIN
+                     登录模式（缺省 PASSWD_ONLY），经模板占位符注入产物 conf
+      TI_SRC         Ti 仓库的 src 目录；非空 = 额外拷成 dist/titanium
+                     （镜像 Dockerfile 里 ADD ./titanium，出镜像必须给）
+      WEB_LOCAL_AT   部署用的 web_local.properties；非空 = 直接用它做产物 conf
+                     （跳过模板生成）。镜像里的 buck/init-mnt 都是容器内路径，
+                     跟构建机绝对路径不同，必须单独给；此时 mongo/redis 不再必需
+      LOG_DIR        log4j2 的日志目录；缺省 <工作区根 .at>/walnut/log
+                     （Windows 测试实例），镜像里应给 /var/log/walnut
+      ROOT_FULL      true = 整份拷 ROOT（jsbin/rs/sys/site_example）。
+                     出镜像必须开：部署 conf 会挂 /opt/mnt/walnut/jsbin
+                     与 /opt/mnt/walnut/rs/*，缺了静态资源全 404
+      DEPS_IMAGE     构建依赖层镜像用的「带 JDK 的基础镜像」—— 连不上 Docker Hub 时
+                     指一个内网镜像来替代 openjdk:17，例
+                     ccr.ccs.tencentyun.com/site0/wn4jdeps:latest
+                     （依赖层仍用本次 dist/deps 重建，旧 jar 先清掉）
 
 约定:
     - 本脚本住在 Walnut 仓库的 build/ 目录里，仓库根 = 本脚本的上一级
-    - 默认只构建 dist；镜像打包/上传属于显式请求（--docker/--upload/--push），
-      智能体标准流程永远不要带这些参数
+    - 不带步骤开关 = 只打印配置（--info）；镜像打包/上传属于显式请求
+      （--docker/--upload/--push），智能体标准流程不要带这些参数
     - 产物布局固定（见 DIST_LAYOUT），构建结束逐项校验，缺件非零退出
 """
 
@@ -69,7 +76,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "2.0"
+VERSION = "2.1"
 
 # ============================================================
 # 定位: 脚本所在目录与其上一级（Walnut 仓库根）
@@ -81,13 +88,11 @@ D_WN = D_BIN.parent
 # ============================================================
 # 参数解析（步骤开关）
 # ============================================================
-IS = {"clear": False, "mvn": False, "dist": False, "docker": False, "upload": False}
-CONF_AT = D_BIN / "make.json"
+IS = {"git": False, "clear": False, "mvn": False, "dist": False, "docker": False, "upload": False}
+INFO = False
 ARGV = sys.argv[1:]
 
-i = 0
-while i < len(ARGV):
-    arg = ARGV[i]
+for arg in ARGV:
     if arg in ("--help", "-h"):
         print(__doc__)
         sys.exit(0)
@@ -95,7 +100,9 @@ while i < len(ARGV):
         print(VERSION)
         sys.exit(0)
     elif arg == "--info":
-        pass
+        INFO = True
+    elif arg == "--git":
+        IS["git"] = True
     elif arg == "--clear":
         IS["clear"] = True
     elif arg == "--mvn":
@@ -110,37 +117,39 @@ while i < len(ARGV):
         IS["docker"] = True
         IS["upload"] = True
     elif arg == "--all":
+        # --all 不含拉代码：要连 git 一起跑就再给 --git（--all --git）
         for k in IS:
-            IS[k] = True
-    elif arg in ("--config", "-f"):
-        i += 1
-        CONF_AT = Path(ARGV[i])
+            IS[k] = k != "git"
     else:
         print("!!! 未知参数: %s" % arg)
         print(__doc__)
         sys.exit(1)
-    i += 1
 
-# 没有任何步骤参数时 = 默认构建（mvn + dist）
+# 没有步骤开关 = 只打印配置（老脚本 --info 的语义）
 if not any(IS.values()):
-    IS["mvn"] = True
-    IS["dist"] = True
+    INFO = True
 
 # ============================================================
-# 读取配置: make.json 缺失时回退 make-example.json
+# 读取配置: 路径只认环境变量 WN4J_MAKE_JSON，没设即报错
 # ============================================================
-if not CONF_AT.exists() and CONF_AT.name == "make.json":
-    fallback = CONF_AT.with_name("make-example.json")
-    if fallback.exists():
-        CONF_AT = fallback
+CONF_ENV = "WN4J_MAKE_JSON"
+_conf_at = (os.getenv(CONF_ENV) or "").strip()
+if not _conf_at:
+    print("!!! 未指定 make.json：请先设置环境变量 %s" % CONF_ENV)
+    print("!!!   bash : export %s=~/git/github/walnut/build/make.json" % CONF_ENV)
+    print('!!!   pwsh : $env:%s = "D:\\workspace\\git\\github\\site-zero\\walnut\\build\\make.json"' % CONF_ENV)
+    print("!!!   模板 : build/make-example.json（复制成自己的 make.json 再改）")
+    sys.exit(1)
 
-if not CONF_AT.exists():
-    print("!!! 配置文件不存在: %s" % CONF_AT)
-    print("!!! 请复制 build/make-example.json 为 build/make.json 后修改")
+CONF_AT = Path(_conf_at).expanduser()
+if not CONF_AT.is_file():
+    print("!!! 环境变量 %s 指向的文件不存在: %s" % (CONF_ENV, CONF_AT))
     sys.exit(1)
 
 print("load config:> %s" % CONF_AT)
-with open(CONF_AT, "r", encoding="utf-8") as f:
+# utf-8-sig：Windows 记事本另存的 UTF-8 会带 BOM，直接 utf-8 解析会报
+# "Unexpected UTF-8 BOM"
+with open(CONF_AT, "r", encoding="utf-8-sig") as f:
     Conf = json.load(f)
 
 # 优先级：WN_OUT_DIST（临时换输出目录）> make.json 的 OUT_DIST > 仓库内 dist/wn4j
@@ -216,22 +225,23 @@ if RD_SERVER:
         RD_EXE = RD_SERVER.replace("\\", "/")
 
 # ============================================================
-# 运行时服务配置 build.rs.json（打包 dist 时必需）
-# 智能体须先向主人确认 mongo/redis/db 等信息，再构建；
-# 缺失时非零退出，而不是悄悄用模板默认值 —— 默认值几乎一定不对。
+# 运行时服务配置：mongo / redis / buck / swap，全部写在 make.json 里
+# （原 build.rs.json 已合并进来）。打包 dist 时必需：值必须与本机其他
+# Walnut 实例错开，缺了直接报错，不悄悄用默认值。
 # ============================================================
-RS_AT = D_BIN / "build.rs.json"
-
-
-def load_rs():
-    if not RS_AT.exists():
-        print("!!! 缺少运行时服务配置: %s" % RS_AT)
-        print("!!! 请复制 build/build-example.rs.json 为 build/build.rs.json，")
-        print("!!! 并逐条向主人确认 mongo-db / redis-database 等不与本机")
-        print("!!! 其他 Walnut 实例（尤其是开发者日常实例）冲突")
+def runtime_services():
+    if WEB_LOCAL_AT:
+        return {}, {}
+    mo, rd = Conf.get("mongo"), Conf.get("redis")
+    if not isinstance(mo, dict) or not mo.get("db"):
+        print("!!! make.json 缺少 mongo 配置（至少要有 mongo.db，例如 walnut_wn4j）")
+        print("!!! 见 build/make-example.json 的 mongo / redis 两节")
         sys.exit(1)
-    with open(RS_AT, "r", encoding="utf-8") as f:
-        return json.load(f)
+    if not isinstance(rd, dict) or rd.get("db") in (None, ""):
+        print("!!! make.json 缺少 redis 配置（至少要有 redis.db，例如 9）")
+        print("!!! 见 build/make-example.json 的 mongo / redis 两节")
+        sys.exit(1)
+    return mo, rd
 
 IMG_TAG = Conf.get("IMG_TAG", "latest")
 UP_HOST = Conf.get("UP_HOST", "")
@@ -325,6 +335,20 @@ def calc_mnt_file_allow():
 
 
 # ============================================================
+# 拉代码
+# ============================================================
+def do_git():
+    """拉取本仓库（Walnut）。Ti 只作为 TI_SRC 目录参与打包，不在这里拉。"""
+    cmd = ["git", "-C", str(D_WN), "pull", "--ff-only"]
+    print("git:> %s" % " ".join(cmd))
+    r = subprocess.run(cmd)
+    if r.returncode != 0:
+        print("!!! git pull 失败 (exit=%s)" % r.returncode)
+        print("!!! 本地有未提交修改或与远端分叉时，先把工作区处理干净再重试")
+        sys.exit(1)
+
+
+# ============================================================
 # 清理
 # ============================================================
 def clear_directory(path):
@@ -336,6 +360,9 @@ def clear_directory(path):
 
 
 def do_clear():
+    # 先确认没有实例正从本产物运行：删到一半撞上 jar 文件锁会留下半毁目录
+    # （--all 会先 clear 再 mvn，别让一次手滑把正在跑的测试实例清掉）
+    assert_no_running_instance()
     print("清除发布目录: %s" % D_OUT)
     clear_directory(D_OUT)
     print("清除编译目录: %s" % D_WN_TARGET)
@@ -393,11 +420,11 @@ def assert_no_running_instance():
 
 
 def do_dist():
-    # 先校验运行时配置（build.rs.json），失败立即退出，
+    # 先校验运行时配置（make.json 的 mongo/redis），失败立即退出，
     # 避免删空 dist/wn4j 后才发现配置缺失（半毁状态）。
     # 例外：WEB_LOCAL_AT 直接给整份部署 conf 时，构建机这侧的
-    # mongo/redis/buck 全都用不上，就不强制 build.rs.json。
-    rs = {} if WEB_LOCAL_AT else load_rs()
+    # mongo/redis/buck 全都用不上，就不强制这两节。
+    mo, rd = runtime_services()
     # 同理：有实例从本产物运行时拒绝重建（运行锁是活的就是证据）
     assert_no_running_instance()
 
@@ -424,7 +451,6 @@ def do_dist():
     #   1) 缺省：模板改写，注入端口 / mongo / redis（Windows 测试实例用）
     #   2) WEB_LOCAL_AT：整份部署 conf 直接上位。镜像里 buck / init-mnt 都是
     #      容器内路径，构建机的绝对路径写进去就是错的，所以不能靠模板生成
-    mo, rd = rs.get("mongo", {}), rs.get("redis", {})
     if WEB_LOCAL_AT:
         wit = Path(WEB_LOCAL_AT)
         if not wit.is_file():
@@ -441,6 +467,8 @@ def do_dist():
                   .replace("@APP_PORT@", str(APP_PORT))
                   .replace("@ADMIN_PORT@", str(ADMIN_PORT))
                   .replace("@APP_MOUNTS@", gen_app_mounts())
+                  .replace("@APP_MODULE_SYS_LOGIN@", str(Conf.get("APP_MODULE_SYS_LOGIN") or "PASSWD_ONLY"))
+                  .replace("@APP_MODULE_DMN_LOGIN@", str(Conf.get("APP_MODULE_DMN_LOGIN") or "PASSWD_ONLY"))
                   .replace("@MONGO_HOST@", str(mo.get("host", "127.0.0.1")))
                   .replace("@MONGO_PORT@", str(mo.get("port", 27017)))
                   .replace("@MONGO_DB@", str(mo.get("db", "walnut_wn4j")))
@@ -453,12 +481,12 @@ def do_dist():
         if rd.get("passwd"):
             gen += "\nredis-password=%s" % rd["passwd"]
         # 可选：自定义桶/交换目录（默认 = 工作区根 .at/walnut/ 下，见模板 @WALNUT_AT@）
-        if rs.get("buck") and rs["buck"] != "auto":
+        if Conf.get("buck") and Conf["buck"] != "auto":
             gen = re.sub(r"^global-bm-bucket=.*$",
-                         "global-bm-bucket=%s" % rs["buck"], gen, flags=re.M)
-        if rs.get("swap") and rs["swap"] != "auto":
+                         "global-bm-bucket=%s" % Conf["buck"], gen, flags=re.M)
+        if Conf.get("swap") and Conf["swap"] != "auto":
             gen = re.sub(r"^global-bm-swap=.*$",
-                         "global-bm-swap=%s" % rs["swap"], gen, flags=re.M)
+                         "global-bm-swap=%s" % Conf["swap"], gen, flags=re.M)
         (D_OUT / "conf" / "web_local.properties").write_text(gen, encoding="utf-8")
         print(" ++ conf/ (web_local.properties 已生成, app-port=%s, mnt-file-allow=%s, mongo-db=%s, redis-db=%s)"
               % (APP_PORT, mnt_allow, mo.get("db"), rd.get("db")))
@@ -661,9 +689,54 @@ def do_upload():
 
 
 # ============================================================
+# --info: 打印编译配置（不执行任何步骤）
+# ============================================================
+def _show(v, dash="(未配置)"):
+    return dash if v in (None, "") else str(v)
+
+
+def print_info():
+    hr = "-" * 48
+    mo, rd = Conf.get("mongo") or {}, Conf.get("redis") or {}
+    mongo_s = "%s:%s/%s" % (mo.get("host", "127.0.0.1"), mo.get("port", 27017),
+                            mo.get("db", "(缺)")) if mo else "(缺 mongo 节)"
+    redis_s = "%s:%s/db%s" % (rd.get("host", "127.0.0.1"), rd.get("port", 6379),
+                             rd.get("db", "(缺)")) if rd else "(缺 redis 节)"
+    steps = {k: v for k, v in IS.items() if v}
+    print(hr)
+    print("Walnut4Java 构建 v%s（--info：只打印配置，不执行步骤）" % VERSION)
+    print("> 配置文件 : %s" % CONF_AT)
+    print("> 仓库根   : %s" % D_WN)
+    print("> 产物目录 : %s" % D_OUT)
+    print("> Jar 版本 : %s" % JAR_VER)
+    print("> 步骤开关 : %s" % (steps or "无 = 仅 info"))
+    print(hr)
+    print("  构建: JAVA_HOME=%s  MVN_CMD=%s  APP_PORT=%s（admin=%s）"
+          % (_show(JAVA_HOME, "(默认)"), MVN_CMD, APP_PORT, ADMIN_PORT))
+    print("  登录: app-module-sys-login=%s  app-module-dmn-login=%s"
+          % (_show(Conf.get("APP_MODULE_SYS_LOGIN"), "PASSWD_ONLY"),
+             _show(Conf.get("APP_MODULE_DMN_LOGIN"), "PASSWD_ONLY")))
+    print("  运行时: mongo=%s  redis=%s" % (mongo_s, redis_s))
+    print("          buck=%s  swap=%s" % (_show(Conf.get("buck"), "auto"),
+                                          _show(Conf.get("swap"), "auto")))
+    print("  测试实例: REDIS_SERVER=%s" % _show(RD_SERVER))
+    print("  镜像: IMG_TAG=%s  DEPS_IMAGE=%s" % (IMG_TAG, _show(DEPS_IMAGE)))
+    print("  出镜像: TI_SRC=%s" % _show(TI_SRC))
+    print("          WEB_LOCAL_AT=%s" % _show(WEB_LOCAL_AT))
+    print("          LOG_DIR=%s  ROOT_FULL=%s"
+          % (_show(LOG_DIR_CONF, "(默认 <工作区>/.at/walnut/log)"), ROOT_FULL))
+    print("  推送: %s%s  /  %s%s" % (UP_HOST, UP_CORE, UP_HOST, UP_DEPS))
+    print("        UP_ACC=%s  UP_PWD_AT=%s" % (_show(UP_ACC), _show(UP_PWD_AT, "(空)")))
+    print(hr)
+
+
+# ============================================================
 # 主流程
 # ============================================================
 prepare_version()
+if INFO:
+    print_info()
+    sys.exit(0)
 print(HR := "-" * 48)
 print("Walnut4Java 构建 v%s" % VERSION)
 print("> D_BIN   : %s" % D_BIN)
@@ -673,6 +746,9 @@ print("> JAR_VER : %s" % JAR_VER)
 print("> 步骤    : %s" % {k: v for k, v in IS.items() if v})
 print(HR)
 
+if IS["git"]:
+    do_git()
+    sw("git")
 if IS["clear"]:
     do_clear()
     sw("clear")

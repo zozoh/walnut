@@ -13,10 +13,10 @@ Walnut 测试直接相关的骨架。
 
 只有显式加 --with-server 才生成 .at/walnut/（级别 3 私有服务器配置）与
 .at/redis/data/（独立 redis 数据空间），且必须提供运行时服务配置
-build.rs.json（--rs > ./build.rs.json > {Walnut}/build/build.rs.json）——
-它只作首次生成 conf 的素材，不会被复制进 .at/；生成后
-.at/walnut/conf/web_local.properties 即权威配置，直接改它。
-没有 build.rs.json 就不允许启用服务器 —— 智能体不能私自起服务器，
+（make.json 的 mongo/redis/buck/swap；路径由 --rs、$WN4J_MAKE_JSON
+或 <work>/make.json 指定）—— 它只作首次生成 conf 的素材，不会被复制
+进 .at/；生成后 .at/walnut/conf/web_local.properties 即权威配置，直接改它。
+没有这份配置就不允许启用服务器 —— 智能体不能私自起服务器，
 这是默认行为，也是我们希望的行为。
 
 本工具是**懒惰**的：要创建的文件/目录已存在就跳过，绝不重置
@@ -27,7 +27,7 @@ build.rs.json（--rs > ./build.rs.json > {Walnut}/build/build.rs.json）——
 
 用法:
     python at-init-workspace.py [目标目录]                    # 仅客户端
-    python at-init-workspace.py --with-server [--rs build.rs.json]
+    python at-init-workspace.py --with-server [--rs make.json]
 
 备注: --name 仍被接受但已弃用（仅作兼容，不再生成身份文件）。
 
@@ -36,6 +36,7 @@ build.rs.json（--rs > ./build.rs.json > {Walnut}/build/build.rs.json）——
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -98,12 +99,16 @@ def write(path: Path, content: str, overwrite=True):
 
 
 def resolve_rs(work: Path, rs_arg):
-    """--rs > <work>/build.rs.json > {Walnut}/build/build.rs.json"""
+    """--rs > $WN4J_MAKE_JSON > <work>/make.json > <work>/build.rs.json
+    > {Walnut}/build/make.json > {Walnut}/build/build.rs.json"""
     cands = []
     if rs_arg:
         cands.append(Path(rs_arg))
-    cands.append(work / "build.rs.json")
-    cands.append(WALNUT_ROOT / "build" / "build.rs.json")
+    if os.getenv("WN4J_MAKE_JSON"):
+        cands.append(Path(os.getenv("WN4J_MAKE_JSON")))
+    cands += [work / "make.json", work / "build.rs.json",
+              WALNUT_ROOT / "build" / "make.json",
+              WALNUT_ROOT / "build" / "build.rs.json"]
     for c in cands:
         if c.exists():
             return json.loads(c.read_text(encoding="utf-8")), str(c)
@@ -177,9 +182,9 @@ def main():
     ap.add_argument("--name", help="已弃用（仅兼容旧命令；身份由 wn-memo 管理，不再生成 whoami.toml）")
     ap.add_argument("--with-server", action="store_true",
                     help="同时生成 .at/walnut/（级别 3 私有服务器配置），"
-                         "需要 build.rs.json，否则拒绝")
-    ap.add_argument("--rs", help="build.rs.json 路径（缺省 ./build.rs.json > "
-                                 "{Walnut}/build/build.rs.json）")
+                         "需要运行时服务配置（make.json），否则拒绝")
+    ap.add_argument("--rs", help="运行时服务配置路径（缺省 $WN4J_MAKE_JSON > "
+                                 "./make.json > {Walnut}/build/make.json）")
     ap.add_argument("--force", action="store_true",
                     help="刷新骨架样例文件（仍不覆盖已有会话）")
     ap.add_argument("target", nargs="?", default=".", help="目标工作目录（默认当前）")
@@ -207,11 +212,14 @@ def main():
         rs, rs_path = resolve_rs(work, args.rs)
         if rs is None:
             print(json.dumps({"ok": False,
-                              "error": "--with-server 需要 build.rs.json（运行时服务配置），"
-                                       "找了: --rs 参数、%s、%s，都不存在。"
+                              "error": "--with-server 需要运行时服务配置（make.json 的 "
+                                       "mongo/redis/buck/swap），找了: --rs 参数、"
+                                       "$WN4J_MAKE_JSON、%s、%s、%s、%s，都不存在。"
                                        "请向主人确认 mongo/redis 等信息后，"
-                                       "从 Walnut 仓库 build/build-example.rs.json "
-                                       "复制一份再运行" % (work / "build.rs.json",
+                                       "从 Walnut 仓库 build/make-example.json "
+                                       "复制一份再运行" % (work / "make.json",
+                                                  work / "build.rs.json",
+                                                  WALNUT_ROOT / "build" / "make.json",
                                                   WALNUT_ROOT / "build" / "build.rs.json")},
                              ensure_ascii=False, indent=1))
             return EXIT_NO_RS

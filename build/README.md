@@ -5,7 +5,7 @@
 
 ## 一、这是什么
 
-`build/` 是构建的全部家当。跑 `build/wn4j-make.py`，它会：
+`build/` 是构建的全部家当。跑 `build/wn4j-make.py --mvn --dist`，它会：
 
 ```text
 mvn package -DskipTests dependency:copy-dependencies   # 编译 + 拷依赖
@@ -22,11 +22,11 @@ mvn package -DskipTests dependency:copy-dependencies   # 编译 + 拷依赖
 |---|---|
 | **JDK** | 17+（`java -version` 能跑；`JAVA_HOME` 可选，`make.json` 里也能指定） |
 | **Maven** | `mvn -v` 能跑；首次构建需要网络拉依赖，之后可离线（`mvn -o`） |
-| **`build/build.rs.json`** | **必需**，缺失直接报错。里面有 Mongo/Redis/桶目录的指向 |
+| **`make.json`** | **必需**。路径由环境变量 `WN4J_MAKE_JSON` 指定，没设直接报错；Mongo/Redis/桶目录也在这份配置里 |
 | **Docker（可选）** | 只有 `make.json` 的 `REDIS_SERVER` 填了 `Docker:…` 才需要 |
 | **磁盘** | dist 约几百 MB（依赖 jar 占大头） |
 
-`build.rs.json` 里这几项**必须与本机其它 Walnut 实例不同**，否则两个实例共库会报 `LostBucket`：
+`make.json` 的 `mongo` / `redis` 两节里这几项**必须与本机其它 Walnut 实例不同**，否则两个实例共库会报 `LostBucket`：
 
 ```jsonc
 {
@@ -39,10 +39,16 @@ mvn package -DskipTests dependency:copy-dependencies   # 编译 + 拷依赖
 
 ## 三、一条命令构建
 
+先指配置（脚本只认这个环境变量，没设直接报错）：
+
+```powershell
+$env:WN4J_MAKE_JSON = "D:\workspace\git\github\site-zero\walnut\build\make.json"
+```
+
 在 **Walnut 仓库根**执行：
 
 ```powershell
-python build/wn4j-make.py            # 默认：编译 + 打包 + 校验
+python build/wn4j-make.py --mvn --dist   # 编译 + 打包 + 校验
 ```
 
 看到最后输出产物校验通过（`ok`）就可以信任这个目录，不需要人工检查每个子目录。
@@ -50,11 +56,15 @@ python build/wn4j-make.py            # 默认：编译 + 打包 + 校验
 ### 只做某一层
 
 ```powershell
+python build/wn4j-make.py            # 不带步骤 = --info：只打印配置，什么都不做
+python build/wn4j-make.py --git      # 只拉代码（git pull --ff-only）
 python build/wn4j-make.py --mvn      # 只编译（改了 Java 代码，先单独确认能编过）
 python build/wn4j-make.py --dist     # 只重新打包（依赖已编译好的 jar；改 conf 模板时用）
 python build/wn4j-make.py --clear    # 删掉 dist/ 与 target/（从零开始）
-python build/wn4j-make.py --config build/make.json   # 指定配置文件（默认就是它）
+python build/wn4j-make.py --all --git  # 拉代码 + 编译打包 + 出镜像 + 推送（发布全链路）
 ```
+
+步骤开关可叠加，按 `git → clear → mvn → dist → docker → upload` 固定顺序执行。
 
 > 不要用 `--docker` / `--upload` / `--push`：那是给发布镜像的人用的，日常测试用不到。
 
@@ -150,6 +160,11 @@ Maven 即使不下载也要写 `resolver-status.properties` 之类的跟踪文�
 - 或者把 `build/make.json` 的 `MVN_CMD` 改成 `"mvn -o"`（纯离线，不查元数据、不写跟踪文件）。
   2026-11 在受限环境里实测：改成 `mvn -o` 后完整构建通过。
 
+**构建报"未指定 make.json"**
+脚本只认环境变量 `WN4J_MAKE_JSON`：`export WN4J_MAKE_JSON=/path/to/make.json`（Windows：
+`$env:WN4J_MAKE_JSON = "D:\...\make.json"`）。没设就报错，不会去 `build/` 里猜，也不会
+回退 `make-example.json`。
+
 **构建报"有实例正在从本产物运行"**
 `dist/wn4j/run/` 里有活着的运行锁（`pid-<port>.json` 且进程还在）。先停掉那个实例：
 `dist\wn4j\sbin\stop.cmd`，再构建。脚本这么拦是为了避免删到一半撞上 jar 文件锁。
@@ -159,7 +174,7 @@ Maven 即使不下载也要写 `resolver-status.properties` 之类的跟踪文�
 或改 `make.json` 的 `APP_PORT` 后重新 `--dist`。
 
 **启动后连不上、日志报 `LostBucket`**
-两个实例用了同一个库或同一个桶目录。检查 `build.rs.json` 的 mongo `db` / redis `port`+`db` /
+两个实例用了同一个库或同一个桶目录。检查 `make.json` 的 mongo `db` / redis `port`+`db` /
 `buck`+`swap` 是否与开发者日常实例冲突。
 
 **`sbin/start.cmd` 反复消失**
@@ -176,7 +191,7 @@ Maven 即使不下载也要写 `resolver-status.properties` 之类的跟踪文�
 `make.json` 的 `REDIS_SERVER` 用了 `Docker:redis<sha256:…>=wn4j-redis-L2`，
 要求本机**已有**这个镜像（脚本不会自动 pull）。没有 Docker 就把 `REDIS_SERVER` 清空，
 重新 `--dist`——产物里不会生成 `*_with_redis.cmd`，改用 `start.cmd`/`stop.cmd`，
-redis 走 `build.rs.json` 里配的那个（通常是开发者本机的 6379）。
+redis 走 `make.json` 里配的那个（通常是开发者本机的 6379）。
 
 ## 七、和 1 级实例的关系
 
@@ -184,7 +199,7 @@ redis 走 `build.rs.json` 里配的那个（通常是开发者本机的 6379）�
 |---|---|---|
 | 谁启动 | 开发者在 IDE 里 | 开发者用 `sbin/*.cmd` |
 | 端口 | 通常 8080 | `make.json` 的 `APP_PORT`（7709） |
-| 数据 | 开发者自己的库 | `build.rs.json` 指定的独立库 |
+| 数据 | 开发者自己的库 | `make.json` 指定的独立库 |
 | 用途 | 边改边调、看日志 | 智能体跑集成测试、建基线 |
 | 智能体 | 只连接，不启停 | 只连接，不启停 |
 
@@ -198,7 +213,8 @@ redis 走 `build.rs.json` 里配的那个（通常是开发者本机的 6379）�
 ## 八、出镜像（Linux 服务器 / CCR）
 
 1–八 讲的是 Windows 上的测试实例。要在 Linux 构建服务器（如 TECL-P1）上出**发布镜像**，
-同一个脚本就行，但产物里有三处和构建机环境有关，得在 `build/make.json` 里单独给：
+同一个脚本就行，但产物里有三处和构建机环境有关，得在 make.json 里单独给（先用
+`export WN4J_MAKE_JSON=<那台机器的 make.json>` 指到配置文件）：
 
 | 键 | 作用 | 缺省（不给） |
 |---|---|---|
@@ -209,7 +225,7 @@ redis 走 `build.rs.json` 里配的那个（通常是开发者本机的 6379）�
 | `DEPS_IMAGE` | 构建依赖层用的「带 JDK 的基础镜像」，替代 `Dockerfile_wn4jdeps` 里的 `openjdk:17`；例 `ccr.ccs.tencentyun.com/site0/wn4jdeps:latest` | 空 = `openjdk:17`（**能拉 Docker Hub 才行**，国内机器基本拉不动）。依赖层始终用本次 `dist/deps` 重建，旧 jar 会先清掉 |
 
 ```jsonc
-// build/make.json（gitignore，每台机器自己配）
+// make.json（gitignore，每台机器自己配）
 {
   "OUT_DIST": "/home/ubuntu/dist/wn4j",
   "TI_SRC": "/home/ubuntu/git/github/titanium/src",
@@ -221,16 +237,17 @@ redis 走 `build.rs.json` 里配的那个（通常是开发者本机的 6379）�
 ```
 
 ```bash
+export WN4J_MAKE_JSON=/home/ubuntu/walnut/build/make.json
 cd <walnut 仓库根>
-python3 build/wn4j-make.py            # 编译 + 打包 + 校验
-python3 build/wn4j-make.py --push     # 出镜像并推 CCR（= --docker + --upload）
+python3 build/wn4j-make.py --mvn --dist   # 编译 + 打包 + 校验
+python3 build/wn4j-make.py --all --git    # 拉代码 + 编译打包 + 出镜像 + 推 CCR
 ```
 
 输出目录优先级：环境变量 `WN_OUT_DIST` > `make.json` 的 `OUT_DIST` > 仓库内 `dist/wn4j`
 （临时换个地方出产物就设环境变量，不改机器配置）。
 
-- 给了 `WEB_LOCAL_AT` 时**不再要求** `build/build.rs.json`：容器里的 mongo/redis/buck
-  跟构建机没关系。
+- 给了 `WEB_LOCAL_AT` 时**不再要求** make.json 的 `mongo`/`redis` 两节：容器里的
+  mongo/redis/buck 跟构建机没关系。
 - 产物 `sbin/` 里**同时**有 `start.cmd`/`stop.cmd` 和 `start.sh`/`stop.sh`；
   镜像的 `CMD` 用的是 `sbin/start.sh`，所以从 Windows 出镜像也不会缺文件。
 - 启动类：Jetty 12 重构后旧的 `com.site0.walnut.web.WnLauncher` 已删除，
