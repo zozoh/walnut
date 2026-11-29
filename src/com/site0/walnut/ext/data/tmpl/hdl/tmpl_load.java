@@ -31,6 +31,11 @@ public class tmpl_load extends TmplFilter {
             fc.tmpl = sys.in.readAll();
         }
 
+        // 总得有模板内容吧
+        if (Ws.isBlank(fc.tmpl)) {
+            throw Er.create("e.cmd.tmpl.empty");
+        }
+
         // 生成模板符号专家类
         String by = params.getString("by");
         if (!Ws.isBlank(by)) {

@@ -133,6 +133,11 @@ public class WnSqlHolder implements SqlHolder {
         WnObj obj = io.check(oDir, path);
         String str = io.readText(obj);
 
+        // 空 SQL 文件直接报错，不要静默返回空（#497）
+        if (Ws.isBlank(str)) {
+            throw Er.create("e.cmd.sqlx.empty", path);
+        }
+
         // 解析并循环计入缓存
         List<SqlEntry> list = SqlEntry.load(str);
         for (SqlEntry sql : list) {
