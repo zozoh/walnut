@@ -213,12 +213,11 @@ redis 走 `make.json` 里配的那个（通常是开发者本机的 6379）。
 ## 八、出镜像（Linux 服务器 / CCR）
 
 1–八 讲的是 Windows 上的测试实例。要在 Linux 构建服务器（如 TECL-P1）上出**发布镜像**，
-同一个脚本就行，但产物里有三处和构建机环境有关，得在 make.json 里单独给（先用
+同一个脚本就行，但产物里有几处和构建机环境有关，得在 make.json 里单独给（先用
 `export WN4J_MAKE_JSON=<那台机器的 make.json>` 指到配置文件）：
 
 | 键 | 作用 | 缺省（不给） |
 |---|---|---|
-| `TI_SRC` | Ti 仓库的 `src` 目录 → 拷成 `dist/titanium` | 不拷；`Dockerfile_wn4j` 里 `ADD ./titanium` 会因此失败，`--docker` 直接报错退出 |
 | `WEB_LOCAL_AT` | 部署用的整份 `web_local.properties` → 直接做产物 conf | 用模板生成（含构建机绝对路径，进镜像就是错的） |
 | `LOG_DIR` | `conf/log4j2.xml` 的日志目录 | `<Walnut 的上一级>/.at/walnut/log`（测试实例用）；镜像里给 `/var/log/walnut` |
 | `ROOT_FULL` | `true` = 整份拷 `ROOT`（`jsbin`/`rs`/`sys`/`site_example`） | `false` 只拷 `app/wn-term` + `etc/hosts.d/default`。**出镜像必须开**：部署 conf 会挂 `/opt/mnt/walnut/jsbin` 和 `/opt/mnt/walnut/rs/*`，缺了静态资源全 404 |
@@ -228,7 +227,6 @@ redis 走 `make.json` 里配的那个（通常是开发者本机的 6379）。
 // make.json（gitignore，每台机器自己配）
 {
   "OUT_DIST": "/home/ubuntu/dist/wn4j",
-  "TI_SRC": "/home/ubuntu/git/github/titanium/src",
   "WEB_LOCAL_AT": "/home/ubuntu/walnut/web_local.properties",
   "LOG_DIR": "/var/log/walnut",
   "ROOT_FULL": true,

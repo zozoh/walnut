@@ -26,7 +26,6 @@ ADD ./core /opt/wn4j/core
 # "Fail to found path 'web_local.properties' in CLASSPATH or File System!"
 ADD ./conf /opt/wn4j/conf
 ADD ./ROOT /opt/mnt/walnut
-ADD ./titanium /opt/mnt/titanium
 
 # 准备必要的环境变量
 ENV WALNUT_HOME=/opt/wn4j

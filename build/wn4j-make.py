@@ -29,7 +29,7 @@ build/wn4j-make.py — Walnut 构建脚本
 
     运行时服务（mongo / redis / buck / swap）也在 make.json 里，不再用 build.rs.json。
     主要键：OUT_DIST / JAVA_HOME / MVN_CMD / APP_PORT / APP_MODULE_SYS_LOGIN /
-    APP_MODULE_DMN_LOGIN / REDIS_SERVER / TI_SRC / WEB_LOCAL_AT / LOG_DIR /
+    APP_MODULE_DMN_LOGIN / REDIS_SERVER / WEB_LOCAL_AT / LOG_DIR /
     ROOT_FULL / DEPS_IMAGE / IMG_TAG / UP_HOST / UP_CORE / UP_DEPS / UP_ACC /
     UP_PWD_AT / mongo{} / redis{} / buck / swap
     其它键:
@@ -43,8 +43,6 @@ build/wn4j-make.py — Walnut 构建脚本
                      不用 8080：那是开发者 IDE 实例的常用端口，撞车会 BindException
       APP_MODULE_SYS_LOGIN / APP_MODULE_DMN_LOGIN
                      登录模式（缺省 PASSWD_ONLY），经模板占位符注入产物 conf
-      TI_SRC         Ti 仓库的 src 目录；非空 = 额外拷成 dist/titanium
-                     （镜像 Dockerfile 里 ADD ./titanium，出镜像必须给）
       WEB_LOCAL_AT   部署用的 web_local.properties；非空 = 直接用它做产物 conf
                      （跳过模板生成）。镜像里的 buck/init-mnt 都是容器内路径，
                      跟构建机绝对路径不同，必须单独给；此时 mongo/redis 不再必需
@@ -164,11 +162,9 @@ APP_PORT = int(Conf.get("APP_PORT") or 7709)
 # 管理端口 = app-port + 1。模板必须显式声明：内核 web.properties
 # 写死了 admin-port=8081，不覆盖时二级实例的管理端口会错落到 8081
 ADMIN_PORT = APP_PORT + 1
-# 出镜像用的三项（缺省 None = 老行为，Windows 测试实例不受影响）：
-#   TI_SRC        Ti 仓库 src → dist/titanium（Dockerfile 里 ADD ./titanium）
+# 出镜像用的两项（缺省 None = 老行为，Windows 测试实例不受影响）：
 #   WEB_LOCAL_AT  部署用 web_local.properties → 直接做产物 conf，跳过模板生成
 #   LOG_DIR       日志目录；缺省 <工作区根 .at>/walnut/log
-TI_SRC = (Conf.get("TI_SRC") or "").strip()
 WEB_LOCAL_AT = (Conf.get("WEB_LOCAL_AT") or "").strip()
 LOG_DIR_CONF = (Conf.get("LOG_DIR") or "").strip()
 # 整份拷 ROOT（含 jsbin/rs/sys/site_example）。测试实例只用到 wn-term 与
@@ -338,7 +334,7 @@ def calc_mnt_file_allow():
 # 拉代码
 # ============================================================
 def do_git():
-    """拉取本仓库（Walnut）。Ti 只作为 TI_SRC 目录参与打包，不在这里拉。"""
+    """拉取本仓库（Walnut）。"""
     cmd = ["git", "-C", str(D_WN), "pull", "--ff-only"]
     print("git:> %s" % " ".join(cmd))
     r = subprocess.run(cmd)
@@ -558,17 +554,6 @@ def do_dist():
     ver_json = D_OUT / "core" / "conf" / "version.json"
     ver_json.write_text(json.dumps(VERSION_INFO, indent=2), encoding="utf-8")
 
-    # --- titanium（只有出镜像才需要：Dockerfile_wn4j 里 ADD ./titanium /opt/mnt/titanium）---
-    if TI_SRC:
-        ti = Path(TI_SRC)
-        if not ti.is_dir():
-            print("!!! TI_SRC 指向的目录不存在: %s" % ti)
-            sys.exit(1)
-        shutil.copytree(str(ti), str(D_OUT / "titanium"))
-        print(" ++ titanium/ (= %s)" % ti)
-    else:
-        print(" -- skip titanium/（TI_SRC 为空；出镜像需要它在产物里）")
-
     # --- 布局校验 ---
     missing = []
     for rel, kind in DIST_LAYOUT:
@@ -630,11 +615,6 @@ def deps_image_matches():
 
 
 def do_docker():
-    # Dockerfile_wn4j 里有 ADD ./titanium，产物缺这个目录 docker build 会直接失败
-    if not (D_OUT / "titanium").is_dir():
-        print("!!! Dockerfile_wn4j 会 ADD ./titanium，但产物里没有钛仓库")
-        print("!!! 请在 make.json 里配 TI_SRC 后重新 --dist（或 --all）")
-        sys.exit(1)
     df0 = str(D_BIN / "Dockerfile")
     df1 = str(D_OUT / "Dockerfile")
     for suf in ["_wn4jdeps", "_wn4j"]:
@@ -721,8 +701,7 @@ def print_info():
                                           _show(Conf.get("swap"), "auto")))
     print("  测试实例: REDIS_SERVER=%s" % _show(RD_SERVER))
     print("  镜像: IMG_TAG=%s  DEPS_IMAGE=%s" % (IMG_TAG, _show(DEPS_IMAGE)))
-    print("  出镜像: TI_SRC=%s" % _show(TI_SRC))
-    print("          WEB_LOCAL_AT=%s" % _show(WEB_LOCAL_AT))
+    print("  出镜像: WEB_LOCAL_AT=%s" % _show(WEB_LOCAL_AT))
     print("          LOG_DIR=%s  ROOT_FULL=%s"
           % (_show(LOG_DIR_CONF, "(默认 <工作区>/.at/walnut/log)"), ROOT_FULL))
     print("  推送: %s%s  /  %s%s" % (UP_HOST, UP_CORE, UP_HOST, UP_DEPS))
