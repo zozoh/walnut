@@ -85,6 +85,21 @@ class JvmAtom extends JvmCmd implements Atom {
                     Streams.safeFlush(sys.err);
                 }
             }
+            // 中断也要留下可观测痕迹，不能静默（#497）
+            else {
+                String errMsg = "e.cmd.interrupted";
+                if (log.isWarnEnabled()) {
+                    log.warnf("Atom[%d] INTERRUPTED: %s", id, Er.unwrap(e));
+                }
+                if (this.redirectErrToStd) {
+                    sys.out.println(errMsg);
+                    Streams.safeFlush(sys.out);
+                }
+                else {
+                    sys.err.println(errMsg);
+                    Streams.safeFlush(sys.err);
+                }
+            }
         }
         finally {
             if (log.isDebugEnabled())

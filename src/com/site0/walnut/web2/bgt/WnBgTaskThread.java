@@ -48,6 +48,8 @@ public class WnBgTaskThread extends Thread {
 
     private final WnServiceHolder services;
 
+    private volatile boolean stopping;
+
     public WnBgTaskThread(WnServiceFactory factory,
                           WnRun run,
                           WnSession rootSession) {
@@ -67,6 +69,7 @@ public class WnBgTaskThread extends Thread {
         if (!this.isAlive()) {
             return;
         }
+        stopping = true;
         this.interrupt();
         try {
             this.join(5000);
@@ -75,8 +78,33 @@ public class WnBgTaskThread extends Thread {
             Thread.currentThread().interrupt();
         }
         if (this.isAlive()) {
-            log.warn("BGT_TASK still alive after 5s, give up waiting (daemon)");
+            log.warn("BGT_TASK still alive after 5s, running tasks will finish on their own (daemon)");
         }
+    }
+
+    /**
+     * 等待本轮任务线程结束。停机时收到中断也不打断任务，等它们自然跑完。
+     * <p>
+     * 抽成独立方法便于单测覆盖（见 #497）。
+     *
+     * @param rtList
+     *            本轮启动的任务线程
+     * @return 等待期间是否收到过中断（通常来自 {@link #shutdown()}）
+     */
+    static boolean waitForTasks(List<Thread> rtList) {
+        boolean interrupted = false;
+        for (Thread t : rtList) {
+            while (t.isAlive()) {
+                try {
+                    t.join();
+                }
+                catch (InterruptedException e) {
+                    interrupted = true;
+                    log.info("waitForTasks interrupted, waiting for running tasks to finish");
+                }
+            }
+        }
+        return interrupted;
     }
 
     @Override
@@ -90,7 +118,7 @@ public class WnBgTaskThread extends Thread {
         q.setLimit(1000);
 
         // 进入主循环
-        while (!Thread.interrupted()) {
+        while (!stopping) {
             try {
                 // 确保会话是激活的
                 auth.touchSession(rootSession);
@@ -172,19 +200,9 @@ public class WnBgTaskThread extends Thread {
                     t.start();
                 }
 
-                // 等待线程执行完毕（每个最多等 3 秒；停机中断会立刻打断 join）
+                // 等待线程执行完毕（任务自然跑完；停机只在当前批结束后退出）
                 log.infof("join thread x %d", N);
-                for (Thread t : rtList) {
-                    t.join(3000);
-                }
-                // 还没跑完的补发中断
-                for (Thread t : rtList) {
-                    if (t.isAlive()) {
-                        log.infof("interrupt unfinished task thread: %s",
-                                  t.getName());
-                        t.interrupt();
-                    }
-                }
+                boolean interrupted = waitForTasks(rtList);
 
                 // 处理线程的错误
                 int errCount = 0;
@@ -197,6 +215,11 @@ public class WnBgTaskThread extends Thread {
                     }
                 }
                 log.infof("errCount=%d", errCount);
+
+                // 停机中断：当前批已经等完，直接退出主循环
+                if (interrupted) {
+                    break;
+                }
 
                 // 任务执行完毕后休息 1ms，释放一下 CPU
                 Wlang.quiteSleep(1);
@@ -228,7 +251,8 @@ public class WnBgTaskThread extends Thread {
             catch (Throwable e) {
                 Throwable e2 = e.getCause();
                 // 就是一个退出指令
-                if (e2 != null && e2 instanceof InterruptedException) {
+                if (e instanceof InterruptedException
+                    || (e2 != null && e2 instanceof InterruptedException)) {
                     break;
                 }
                 log.warn("Other Error", e);

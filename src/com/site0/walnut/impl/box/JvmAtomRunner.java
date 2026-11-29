@@ -147,6 +147,15 @@ public class JvmAtomRunner {
                 boxErr.println(ue.toString());
                 Streams.safeFlush(boxErr);
             }
+            // 中断也要留下可观测痕迹，不能静默（#497）
+            else {
+                String errMsg = "e.cmd.interrupted";
+                if (log.isWarnEnabled()) {
+                    log.warnf("AR_ERROR: %s", errMsg);
+                }
+                boxErr.println(errMsg);
+                Streams.safeFlush(boxErr);
+            }
         }
     }
 

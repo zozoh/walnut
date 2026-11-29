@@ -109,10 +109,12 @@ public class cmd_jsc extends JvmExecutor {
         }
 
         String jsStr;
+        WnObj oSrc = null;
         // 用文件?
         if (params.has("f")) {
             String str = params.get("f");
             WnObj o = Wn.checkObj(sys, str);
+            oSrc = o;
             jsStr = sys.io.readText(o);
         }
         // 直接输入命令
@@ -129,6 +131,7 @@ public class cmd_jsc extends JvmExecutor {
 
             // 看看这个字符串本身是不是一个路径或者 ID ...
             WnObj o = Wn.getObj(sys, str);
+            oSrc = o;
 
             if (log.isTraceEnabled()) {
                 log.tracef("cmd_jsc: o=%s", o);
@@ -164,6 +167,22 @@ public class cmd_jsc extends JvmExecutor {
         // 总得输入点啥吧
         else {
             throw Er.create("e.cmd.jsc.noinput");
+        }
+
+        // 空脚本直接报错，不要静默“成功”（#497）
+        if (null == jsStr) {
+            jsStr = "";
+        }
+        if (Ws.isBlank(jsStr)) {
+            String detail = "empty jsc script";
+            if (null != oSrc) {
+                detail = String.format("empty jsc script : path=%s, len=%s, sha1=%s, mime=%s",
+                                       oSrc.path(),
+                                       oSrc.len(),
+                                       oSrc.sha1(),
+                                       oSrc.mime());
+            }
+            throw Er.create("e.cmd.jsc.empty", detail);
         }
 
         if (log.isTraceEnabled()) {
