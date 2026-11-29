@@ -33,6 +33,9 @@ build/wn4j-make.py — Walnut 构建脚本
     ROOT_FULL / DEPS_IMAGE / IMG_TAG / UP_HOST / UP_CORE / UP_DEPS / UP_ACC /
     UP_PWD_AT / mongo{} / redis{} / buck / swap
     其它键:
+      JAVA_HOME      构建用 JDK；非空 = 只给 mvn 子进程注入 JAVA_HOME（脚本自身环境不变），
+                     空 = 不干预，直接用 shell / PATH 里的 JDK
+      MVN_CMD        跑哪个 mvn（缺省 mvn；受限环境可给 "mvn -o" 走离线）
       REDIS_SERVER   私有 redis 来源；非空 = 产物生成 start/stop_with_redis.cmd
                      （2/3 级完全数据隔离用），并把来源烘焙进脚本；留空 = 不生成。
                      两种形态:

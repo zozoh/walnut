@@ -20,7 +20,7 @@ mvn package -DskipTests dependency:copy-dependencies   # 编译 + 拷依赖
 
 | 项 | 说明 |
 |---|---|
-| **JDK** | 17+（`java -version` 能跑；`JAVA_HOME` 可选，`make.json` 里也能指定） |
+| **JDK** | 17+（`java -version` 能跑；`make.json` 的 `JAVA_HOME` 可只给 mvn 子进程钉 JDK，留空 = 用 PATH 里的） |
 | **Maven** | `mvn -v` 能跑；首次构建需要网络拉依赖，之后可离线（`mvn -o`） |
 | **`make.json`** | **必需**。路径由环境变量 `WN4J_MAKE_JSON` 指定，没设直接报错；Mongo/Redis/桶目录也在这份配置里 |
 | **Docker（可选）** | 只有 `make.json` 的 `REDIS_SERVER` 填了 `Docker:…` 才需要 |
