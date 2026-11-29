@@ -65,9 +65,11 @@ public class mailx_fs extends MailxFilter {
 
         // 得到收件箱文件夹名称
         String inbox = fc.config.fs.getInboxpPrefix(params.val(0));
+        WnObj oInboxDir = sys.io.check(oSrcDir, inbox);
 
         // 列出全部未处理邮件
-        List<WnObj> list = sys.io.getChildren(oSrcDir, inbox);
+        // List<WnObj> list = sys.io.getChildren(oSrcDir, inbox);
+        List<WnObj> list = sys.io.getChildren(oInboxDir, null);
         int N = list.size();
         LOG(sys,
             debug,
