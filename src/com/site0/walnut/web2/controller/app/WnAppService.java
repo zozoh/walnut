@@ -291,8 +291,8 @@ public class WnAppService extends WnRun {
     /**
      * 沿 {@code APP_PATH} 的各段查找 App 的 home 对象。
      * <p>
-     * 某一段可能是一个失效的 link/mount（例如 {@code /rs/ti -> /mnt/ti}），这时
-     * {@code fetch} 会抛异常；不能让第一段失败阻断后面的 {@code /app} 回退。
+     * 某一段可能是一个失效的 link/mount（例如 {@code /rs/ti -> /mnt/ti}），这时 {@code fetch} 会抛异常；不能让第一段失败阻断后面的
+     * {@code /app} 回退。
      *
      * @param io
      *            文件树 IO
