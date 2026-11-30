@@ -11,6 +11,7 @@ import com.site0.walnut.util.Wdisks;
 import org.nutz.lang.util.NutBean;
 import com.site0.walnut.log.WnLog;
 import com.site0.walnut.api.err.Er;
+import com.site0.walnut.api.io.WnIo;
 import com.site0.walnut.api.io.WnObj;
 import com.site0.walnut.api.io.WnQuery;
 import com.site0.walnut.cheap.dom.CheapDocument;
@@ -281,19 +282,31 @@ public class WnAppService extends WnRun {
     }
 
     private WnObj _check_app_home(String appName) {
-        WnObj oAppHome = _find_app_home(appName);
+        WnObj oAppHome = findAppHome(io(), appName);
         if (null == oAppHome)
             throw Er.create("e.app.noexists", appName);
         return oAppHome;
     }
 
-    private WnObj _find_app_home(String appName) {
+    /**
+     * 沿 {@code APP_PATH} 的各段查找 App 的 home 对象。
+     * <p>
+     * 某一段可能是一个失效的 link/mount（例如 {@code /rs/ti -> /mnt/ti}），这时
+     * {@code fetch} 会抛异常；不能让第一段失败阻断后面的 {@code /app} 回退。
+     *
+     * @param io
+     *            文件树 IO
+     * @param appName
+     *            App 名称
+     * @return App home；找不到返回 {@code null}
+     */
+    public static WnObj findAppHome(WnIo io, String appName) {
         String appPaths = Wn.WC().checkSession().getEnv().getString("APP_PATH");
         String[] bases = Ws.splitIgnoreBlank(appPaths, ":");
         for (String base : bases) {
             String ph = Wn.appendPath(base, appName);
             try {
-                WnObj o = io().fetch(null, ph);
+                WnObj o = io.fetch(null, ph);
                 if (null != o)
                     return o;
             }
