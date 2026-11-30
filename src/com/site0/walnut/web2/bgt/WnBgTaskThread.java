@@ -136,7 +136,8 @@ public class WnBgTaskThread extends Thread {
 
                 // 准备一个 Thread 列表，一起执行
                 List<Thread> rtList = new ArrayList<>(tasks.size());
-                WnSysTaskException[] errors = new WnSysTaskException[1];
+                // 一个任务一个错误槽位：下标即任务下标（见 #501）
+                WnSysTaskException[] errors = new WnSysTaskException[tasks.size()];
 
                 // 准备线程
                 for (int i = 0; i < tasks.size(); i++) {

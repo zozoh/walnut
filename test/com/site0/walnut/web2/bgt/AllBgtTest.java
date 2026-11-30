@@ -7,5 +7,7 @@ import org.junit.runners.Suite;
  * BGT (background task) package test suite.
  */
 @RunWith(Suite.class)
-@Suite.SuiteClasses({WnBgTaskThreadWaitTest.class, WnExpiObjTableCleanerTest.class})
+@Suite.SuiteClasses({WnBgTaskThreadWaitTest.class,
+                     WnBgTaskThreadErrorsTest.class,
+                     WnExpiObjTableCleanerTest.class})
 public class AllBgtTest {}
