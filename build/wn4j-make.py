@@ -118,9 +118,12 @@ for arg in ARGV:
         IS["docker"] = True
         IS["upload"] = True
     elif arg == "--all":
-        # --all 不含拉代码：要连 git 一起跑就再给 --git（--all --git）
+        # --all 不含拉代码：要连 git 一起跑就再给 --git（--all --git）。
+        # 注意别把 git 设回 False —— 参数按出现顺序处理，否则 --git --all
+        # 会把前面的 --git 冲掉（2026-11-30 实际踩到）
         for k in IS:
-            IS[k] = k != "git"
+            if k != "git":
+                IS[k] = True
     else:
         print("!!! 未知参数: %s" % arg)
         print(__doc__)
