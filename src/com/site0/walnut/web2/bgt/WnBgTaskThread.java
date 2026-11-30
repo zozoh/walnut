@@ -29,8 +29,7 @@ import com.site0.walnut.web2.service.WnServiceFactory;
 /**
  * 系统后台任务消费线程（对应旧 {@code WnBgRunTaskConsumer}）。
  * <p>
- * 与旧实现的差别：线程自己持有 {@link WnServiceFactory} 引用取服务，不依赖 Nutz； 提供可中断的
- * {@link #shutdown()}。
+ * 与旧实现的差别：线程自己持有 {@link WnServiceFactory} 引用取服务，不依赖 Nutz； 提供可中断的 {@link #shutdown()}。
  */
 public class WnBgTaskThread extends Thread {
 
@@ -50,9 +49,7 @@ public class WnBgTaskThread extends Thread {
 
     private volatile boolean stopping;
 
-    public WnBgTaskThread(WnServiceFactory factory,
-                          WnRun run,
-                          WnSession rootSession) {
+    public WnBgTaskThread(WnServiceFactory factory, WnRun run, WnSession rootSession) {
         super("BGT_TASK");
         this.taskApi = factory.getServiceHolder().getTaskApi();
         this.auth = factory.getServiceHolder().getLoginApi();
@@ -125,10 +122,10 @@ public class WnBgTaskThread extends Thread {
 
                 // 全部弹出
                 List<WnSysTask> tasks = taskApi.popAllTasks(q);
-                int N = tasks.size();
+                int N = null == tasks ? 0 : tasks.size();
 
                 // 没有更多任务，那么就睡久一点: 1 分钟
-                if (null == tasks || tasks.isEmpty()) {
+                if (0 == N) {
                     taskApi.waitForMoreTask(60000);
                     continue;
                 }
