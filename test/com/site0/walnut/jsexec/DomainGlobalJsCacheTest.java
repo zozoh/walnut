@@ -116,6 +116,32 @@ public class DomainGlobalJsCacheTest {
     }
 
     /**
+     * 1.5) 锁外 fetch 拿到旧快照时，锁内重取的新元数据不能被旧值覆盖。
+     * <p>
+     * 旧实现会把锁外的旧 mtime 写回 holder，第二次取因此再白编译一次。
+     */
+    @Test
+    public void stale_outer_metadata_is_not_written_back() {
+        WnObj stale = mock(WnObj.class);
+        when(stale.lastModified()).thenReturn(1_000L);
+        when(stale.len()).thenReturn(10L);
+
+        WnObj fresh = mock(WnObj.class);
+        when(fresh.lastModified()).thenReturn(2_000L);
+        when(fresh.len()).thenReturn(10L);
+
+        // 第 1 次：快路拿到 stale，慢路锁内重取拿到 fresh；第 2 次：快路拿到 fresh
+        when(jsc.fetch(APH)).thenReturn(stale, fresh, fresh);
+
+        Object first = cache.getGlobalJs(engine, jsc);
+        assertEquals("首次取用应编译一次", 1, reads.get());
+
+        Object second = cache.getGlobalJs(engine, jsc);
+        assertEquals("锁内应使用重取的新元数据，第二次取不能因旧快照再编译一次", 1, reads.get());
+        assertSame("mtime/len 没变时应返回同一个函数", first, second);
+    }
+
+    /**
      * 2) fetch 返回的 mtime 变了 → 下一次取要重新编译（readText 次数 +1）。
      */
     @Test

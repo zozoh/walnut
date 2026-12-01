@@ -19,14 +19,17 @@ import com.site0.walnut.util.Ws;
 /**
  * 按域缓存 {@code ~/jsbin/_g.js} 的编译结果（#503）。
  * <p>
- * 每次取用都会 {@code fetch} 一次元数据（{@code WnIoCacheWrapper} 有 3 秒对象缓存，
- * 命中时成本接近 0），据此做三档处理：
+ * 每次取用都会 {@code fetch} 元数据（{@code WnIoCacheWrapper} 有 3 秒对象缓存，
+ * 命中时成本接近 0）；慢路进锁后会再取一次，避免把锁外的旧快照写回缓存。据此做三档处理：
  * <ol>
  * <li>没有 {@code _g.js}：返回可调用的 no-op，{@code _g.js} 是可选的；</li>
  * <li>快路：{@code mtime} 或 {@code len} 变了，立即重编译；</li>
  * <li>兜底：距上次编译超过 30 秒，无条件重编译一次，
  * 兜住「等长覆盖 / 时间戳被保留」这类元数据漏判。</li>
  * </ol>
+ * 首次加载 / 元数据变化打 INFO；仅 30 秒兜底触发的重编译打 TRACE，
+ * 避免有流量的域每 30 秒一条 INFO。
+ * <p>
  * 同一 path 的重编译在 holder 上串行化并做二次检查；holder 字段全部 volatile，
  * 避免旧实现 {@code HashMap} + 非 volatile 值的安全发布问题。
  */
@@ -81,27 +84,60 @@ public class DomainGlobalJsCache {
 
         // 同一 path 只让一个线程重编译；二次检查避免并发时重复编译
         synchronized (holder) {
-            if (isFresh(holder, mtime, len, Wn.now())) {
+            // 锁外的元数据可能已经旧了：慢路在锁内重取一次，避免把旧快照写回 holder
+            WnObj cur = jsc.fetch(aph);
+            if (null == cur) {
+                return getNoop(engine);
+            }
+            long nowMtime = cur.lastModified();
+            long nowLen = cur.len();
+
+            if (isFresh(holder, nowMtime, nowLen, Wn.now())) {
                 return holder.fn;
             }
 
             String jss = jsc.readText(aph);
             if (Ws.isBlank(jss)) {
-                String detail = String.format("empty _g.js : path=%s, len=%s", aph, len);
+                String detail = String.format("empty _g.js : path=%s, len=%s", aph, nowLen);
                 throw Er.create("e.jsc.g.empty", detail);
+            }
+
+            // 编译原因：首次加载 / mtime 或 len 变化 / 30 秒兜底
+            String reason;
+            if (null == holder.fn) {
+                reason = "first";
+            }
+            else if (holder.mtime != nowMtime || holder.len != nowLen) {
+                reason = "meta";
+            }
+            else {
+                reason = "timeout";
             }
 
             Object fn = compile(engine, jss);
             holder.fn = fn;
-            holder.mtime = mtime;
-            holder.len = len;
+            holder.mtime = nowMtime;
+            holder.len = nowLen;
             holder.loadedAt = Wn.now();
 
-            log.infof("_g.js compiled: path=%s, len=%s, mtime=%s, sha1=%s",
-                      aph,
-                      len,
-                      mtime,
-                      Wlang.sha1(jss));
+            String sha1 = Wlang.sha1(jss);
+            if ("timeout".equals(reason)) {
+                // 30 秒兜底通常会重编译同一份内容，默认级别下不打，避免每 30 秒一条 INFO
+                log.tracef("_g.js compiled: path=%s, len=%s, mtime=%s, sha1=%s, reason=%s",
+                           aph,
+                           nowLen,
+                           nowMtime,
+                           sha1,
+                           reason);
+            }
+            else {
+                log.infof("_g.js compiled: path=%s, len=%s, mtime=%s, sha1=%s, reason=%s",
+                          aph,
+                          nowLen,
+                          nowMtime,
+                          sha1,
+                          reason);
+            }
             return fn;
         }
     }
