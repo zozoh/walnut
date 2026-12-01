@@ -145,11 +145,11 @@ public class WnBgTaskThread extends WnBgThread {
                         // 注意：warnf 走 log.warn(String)，带不了异常，栈会丢；
                         // 要留栈必须用 warn(Object, Throwable)
                         if (log.isWarnEnabled()) {
-                            log.warn(String.format("task-%d: checkUser Failed, unm=%s : %s",
-                                                   i,
-                                                   userName,
-                                                   task.toString()),
-                                     e);
+                            String msg = String.format("task-%d: checkUser Failed, unm=%s : %s",
+                                                       i,
+                                                       userName,
+                                                       task.toString());
+                            log.warn(msg, e);
                         }
                         continue;
                     }
