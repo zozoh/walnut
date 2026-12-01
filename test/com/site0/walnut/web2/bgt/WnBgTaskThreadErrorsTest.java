@@ -128,6 +128,9 @@ public class WnBgTaskThreadErrorsTest {
 
         final List<String> lines = new CopyOnWriteArrayList<>();
 
+        /** 日志里带的异常；用来断言「栈真的进日志了」，而不是只有一行文字 */
+        final List<Throwable> thrown = new CopyOnWriteArrayList<>();
+
         CapturingAppender() {
             super("test-captor", null, PatternLayout.createDefaultLayout(), false, null);
         }
@@ -135,6 +138,9 @@ public class WnBgTaskThreadErrorsTest {
         @Override
         public void append(LogEvent event) {
             lines.add(event.getMessage().getFormattedMessage());
+            if (null != event.getThrown()) {
+                thrown.add(event.getThrown());
+            }
         }
     }
 
@@ -243,6 +249,9 @@ public class WnBgTaskThreadErrorsTest {
                    taskApi.ran.size() == 1 && taskApi.ran.contains("ok"));
         assertTrue("应当留下 checkUser 失败的日志，实际 " + captor.lines,
                    captor.lines.stream().anyMatch(l -> l.contains("checkUser Failed")));
+        assertTrue("checkUser 的异常必须进日志（warnf 带不了栈，要用 warn(Object,Throwable)），实际 thrown="
+                   + captor.thrown,
+                   !captor.thrown.isEmpty());
     }
 
     /** 这一条是防护性检查：确认用例本身能观察到 AIOOBE，而不是无声通过 */

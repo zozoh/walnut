@@ -142,11 +142,14 @@ public class WnBgTaskThread extends WnBgThread {
                         user = auth.checkUser(userName);
                     }
                     catch (Throwable e) {
-                        if (log.isInfoEnabled()) {
-                            log.infof("task-%d: checkUser Failed, unm=%s : %s",
-                                      i,
-                                      userName,
-                                      task.toString());
+                        // 注意：warnf 走 log.warn(String)，带不了异常，栈会丢；
+                        // 要留栈必须用 warn(Object, Throwable)
+                        if (log.isWarnEnabled()) {
+                            log.warn(String.format("task-%d: checkUser Failed, unm=%s : %s",
+                                                   i,
+                                                   userName,
+                                                   task.toString()),
+                                     e);
                         }
                         continue;
                     }
