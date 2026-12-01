@@ -21,6 +21,7 @@ import com.site0.walnut.ext.net.mailx.util.Mailx;
 import com.site0.walnut.impl.box.WnSystem;
 import com.site0.walnut.util.Cmds;
 import com.site0.walnut.util.Wn;
+import com.site0.walnut.util.WnStop;
 import com.site0.walnut.util.Ws;
 import com.site0.walnut.util.Wtime;
 import com.site0.walnut.util.ZParams;
@@ -85,6 +86,12 @@ public class mailx_fs extends MailxFilter {
 
         // 循环处理消息
         for (int i = 0; i < N; i++) {
+            // #507: 在本封开始处理之前看停机信号，保证不会停在一封的处理中间；
+            // 未处理的邮件继续留在 inbox，下一轮接着收
+            if (WnStop.isStopping()) {
+                LOG(sys, false, "mailx_fs: stop at i=%s/%s, rest left in inbox", i, N);
+                break;
+            }
             try {
                 WnObj o = list.get(i);
                 LOG(sys, debug, "mailx_fs_loop: i=%s; o=%s", i, o.toString());

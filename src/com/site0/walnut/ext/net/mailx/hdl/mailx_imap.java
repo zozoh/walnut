@@ -21,6 +21,7 @@ import com.site0.walnut.ext.net.mailx.util.Mailx;
 import com.site0.walnut.impl.box.WnSystem;
 import com.site0.walnut.util.Cmds;
 import com.site0.walnut.util.Ws;
+import com.site0.walnut.util.WnStop;
 import com.site0.walnut.util.ZParams;
 import com.site0.walnut.util.tmpl.WnTmplX;
 import com.sun.mail.imap.IMAPFolder;
@@ -125,6 +126,12 @@ public class mailx_imap extends MailxFilter {
             // 循环处理消息
             Vector<WnObj> outputs = new Vector<>(N); // 如果输出为数据集，输出目标记录在这里
             for (int i = 0; i < N; i++) {
+                // #507: 在本封开始处理之前看停机信号，保证不会停在一封的处理中间；
+                // 未处理的邮件继续留在服务器，下一轮接着收
+                if (WnStop.isStopping()) {
+                    LOG(sys, false, "mailx_imap: stop at i=%s/%s, rest left on server", i, N);
+                    break;
+                }
                 WnMailIMAPRecieving rv = new WnMailIMAPRecieving();
                 rv.mail_msg = messages[i];
                 rv.isAutoDecrypt = isAutoDecrypt;
