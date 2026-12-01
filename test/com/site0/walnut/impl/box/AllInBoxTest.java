@@ -7,6 +7,9 @@ import com.site0.walnut.impl.box.cmd.JscEmptyScriptTest;
 import com.site0.walnut.impl.box.cmd.WnServiceCommandSmokeTest;
 
 @RunWith(Suite.class)
-@Suite.SuiteClasses({LinuxTerminalTest.class, JvmCmdTest.class, JvmAtomInterruptTest.class,
-                     JscEmptyScriptTest.class, WnServiceCommandSmokeTest.class})
+@Suite.SuiteClasses({LinuxTerminalTest.class,
+                     JvmCmdTest.class,
+                     JvmAtomInterruptTest.class,
+                     JscEmptyScriptTest.class,
+                     WnServiceCommandSmokeTest.class})
 public class AllInBoxTest {}
