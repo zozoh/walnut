@@ -19,7 +19,9 @@ import com.site0.walnut.ext.net.mailx.bean.WnMimeMail;
 import com.site0.walnut.ext.net.mailx.impl.WnMailRawRecieving;
 import com.site0.walnut.ext.net.mailx.util.Mailx;
 import com.site0.walnut.impl.box.WnSystem;
+import com.site0.walnut.log.WnLog;
 import com.site0.walnut.util.Cmds;
+import com.site0.walnut.util.Wlog;
 import com.site0.walnut.util.Wn;
 import com.site0.walnut.util.WnStop;
 import com.site0.walnut.util.Ws;
@@ -28,6 +30,8 @@ import com.site0.walnut.util.ZParams;
 import com.site0.walnut.util.tmpl.WnTmplX;
 
 public class mailx_fs extends MailxFilter {
+
+    private static final WnLog log = Wlog.getCMD();
 
     @Override
     protected ZParams parseParams(String[] args) {
@@ -89,7 +93,9 @@ public class mailx_fs extends MailxFilter {
             // #507: 在本封开始处理之前看停机信号，保证不会停在一封的处理中间；
             // 未处理的邮件继续留在 inbox，下一轮接着收
             if (WnStop.isStopping()) {
-                LOG(sys, false, "mailx_fs: stop at i=%s/%s, rest left in inbox", i, N);
+                if (log.isWarnEnabled()) {
+                    log.warnf("mailx_fs: stop at i=%s/%s, rest left in inbox", i, N);
+                }
                 break;
             }
             try {
