@@ -123,9 +123,9 @@
 
     freeLock: function(lock) {
       if (!lock) return;
-      cmdText = "lock -cqn @free '" + lock.name + "' '" + lock.privateKey + "'";
+      var cmdText = "lock -cqn @free '" + lock.name + "' '" + lock.privateKey + "'";
       $log.info("Release lock: %s", cmdText);
-      re = sys.exec2(cmdText);
+      var re = sys.exec2(cmdText);
       $log.info("Release lock result: %s", re);
     },
   };
