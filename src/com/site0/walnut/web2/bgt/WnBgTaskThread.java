@@ -25,8 +25,8 @@ import com.site0.walnut.login.usr.WnUser;
 import com.site0.walnut.util.Wlang;
 import com.site0.walnut.util.Wlog;
 import com.site0.walnut.util.Wn;
+import com.site0.walnut.util.WnConfig;
 import com.site0.walnut.util.WnRun;
-import com.site0.walnut.util.Ws;
 import com.site0.walnut.web2.service.WnServiceFactory;
 
 /**
@@ -52,9 +52,35 @@ public class WnBgTaskThread extends WnBgThread {
     private final WnServiceHolder services;
 
     /**
-     * 在跑的任务：任务线程 -> 任务描述。停机心跳时输出，否则只能看到「还在等」，看不到在等谁。
+     * 在跑的任务：任务线程 -> 任务槽（描述 + 开始时间）。停机心跳与 stuck 告警都靠它，
+     * 否则只能看到「还在等」，看不到在等谁、等了多久。
      */
-    private final Map<Thread, String> inFlight = new ConcurrentHashMap<>();
+    private final Map<Thread, TaskSlot> inFlight = new ConcurrentHashMap<>();
+
+    /**
+     * 单个任务的登记信息（#508）。{@link #nextWarnAt} 只在这个类的消费线程里读写。
+     */
+    private static class TaskSlot {
+
+        final String desc;
+
+        final long startAt;
+
+        /** 下一次该打 stuck 告警的时间点；只由 BGT_TASK 线程读写 */
+        long nextWarnAt;
+
+        TaskSlot(String desc, long startAt, long nextWarnAt) {
+            this.desc = desc;
+            this.startAt = startAt;
+            this.nextWarnAt = nextWarnAt;
+        }
+    }
+
+    /** 任务卡住多久算「stuck」告警；来自 {@code bgt-task-stuck-ms}，默认 30 分钟 */
+    private final long stuckMs;
+
+    /** 等待任务时的检查间隔；来自 {@code bgt-task-stuck-tick-ms}，默认 60 秒，<=0 关闭 */
+    private final long stuckTickMs;
 
     public WnBgTaskThread(WnServiceFactory factory, WnRun run, WnSession rootSession) {
         super("BGT_TASK");
@@ -63,6 +89,17 @@ public class WnBgTaskThread extends WnBgThread {
         this.run = run;
         this.rootSession = rootSession;
         this.services = factory.getServiceHolder();
+
+        // #508: 阈值可配；holder 还没配 config 时（单测/早期启动）走默认值
+        long stuck = 30 * 60 * 1000L;
+        long tick = 60 * 1000L;
+        WnConfig conf = services.getConfig();
+        if (null != conf) {
+            stuck = conf.getLong("bgt-task-stuck-ms", stuck);
+            tick = conf.getLong("bgt-task-stuck-tick-ms", tick);
+        }
+        this.stuckMs = Math.max(0, stuck);
+        this.stuckTickMs = Math.max(0, tick);
     }
 
     @Override
@@ -70,7 +107,33 @@ public class WnBgTaskThread extends WnBgThread {
         if (inFlight.isEmpty()) {
             return "-";
         }
-        return inFlight.size() + " running: " + String.join(" | ", inFlight.values());
+        List<String> descs = new ArrayList<>(inFlight.size());
+        for (TaskSlot slot : inFlight.values()) {
+            descs.add(slot.desc);
+        }
+        return inFlight.size() + " running: " + String.join(" | ", descs);
+    }
+
+    /**
+     * 扫一遍在跑的任务，超阈值的打一条 WARN（#508）。只告警，不打断、不杀线程。
+     * <p>
+     * 同一个任务不刷屏：首次超阈值打一条，之后每隔一个阈值再打一条（30 / 60 / 90 分钟）。
+     */
+    void checkStuckTasks() {
+        if (stuckMs <= 0 || inFlight.isEmpty()) {
+            return;
+        }
+        long now = Wn.now();
+        for (Map.Entry<Thread, TaskSlot> en : inFlight.entrySet()) {
+            TaskSlot slot = en.getValue();
+            if (now < slot.nextWarnAt) {
+                continue;
+            }
+            Thread t = en.getKey();
+            long sec = (now - slot.startAt) / 1000;
+            log.warnf("task stuck: thread=%s, elapsed=%ds, task=%s", t.getName(), sec, slot.desc);
+            slot.nextWarnAt = now + stuckMs;
+        }
     }
 
     /**
@@ -83,15 +146,47 @@ public class WnBgTaskThread extends WnBgThread {
      * @return 等待期间是否收到过中断（通常来自 {@link #shutdown()}）
      */
     static boolean waitForTasks(List<Thread> rtList) {
+        return waitForTasks(rtList, 0, null);
+    }
+
+    /**
+     * 同上，但等待期间每隔 {@code tickMs} 回调一次 {@code onTick}（#508 用它检查 stuck）。
+     * <p>
+     * {@code tickMs <= 0} 时退回无超时的 {@code join()}，行为与旧版一致。
+     *
+     * @param rtList
+     *            本轮启动的任务线程
+     * @param tickMs
+     *            检查间隔；<=0 表示不检查
+     * @param onTick
+     *            每次等待超时后的回调；可为 null
+     * @return 等待期间是否收到过中断
+     */
+    static boolean waitForTasks(List<Thread> rtList, long tickMs, Runnable onTick) {
         boolean interrupted = false;
         for (Thread t : rtList) {
             while (t.isAlive()) {
                 try {
-                    t.join();
+                    if (tickMs > 0) {
+                        t.join(tickMs);
+                    }
+                    else {
+                        t.join();
+                    }
                 }
                 catch (InterruptedException e) {
                     interrupted = true;
                     log.info("waitForTasks interrupted, waiting for running tasks to finish");
+                }
+                // 还没结束就说明这一片时间内它没跑完：顺手检查是不是卡住了
+                if (tickMs > 0 && t.isAlive() && null != onTick) {
+                    try {
+                        onTick.run();
+                    }
+                    catch (Throwable e) {
+                        // 检查本身出错不能影响任务等待
+                        log.warn("fail to check stuck tasks", e);
+                    }
                 }
             }
         }
@@ -220,7 +315,9 @@ public class WnBgTaskThread extends WnBgThread {
                     // 守护线程：极端情况下（任务内部吞掉中断）也不阻塞 JVM 退出
                     rt.setDaemon(true);
                     rtList.add(rt);
-                    inFlight.put(rt, taskDesc(task));
+                    // #508: 登记开始时间，供 stuck 告警判断；描述沿用 toString，含 name/user/command
+                    long startAt = Wn.now();
+                    inFlight.put(rt, new TaskSlot(task.toString(), startAt, startAt + stuckMs));
                 }
 
                 // 启动线程
@@ -231,7 +328,7 @@ public class WnBgTaskThread extends WnBgThread {
 
                 // 等待线程执行完毕（任务自然跑完；停机只在当前批结束后退出）
                 log.infof("join thread x %d", N);
-                boolean interrupted = waitForTasks(rtList);
+                boolean interrupted = waitForTasks(rtList, stuckTickMs, this::checkStuckTasks);
 
                 // 处理线程的错误
                 int errCount = 0;
@@ -290,17 +387,6 @@ public class WnBgTaskThread extends WnBgThread {
         }
         // 退出日志
         log.info("quit safely");
-    }
-
-    /**
-     * 任务描述：优先用命令，没命令用名字；心跳里要能一眼看出在跑谁。
-     */
-    private static String taskDesc(WnSysTask task) {
-        String cmd = task.meta.getString("command");
-        if (Ws.isBlank(cmd)) {
-            return task.meta.name();
-        }
-        return cmd;
     }
 
 }
