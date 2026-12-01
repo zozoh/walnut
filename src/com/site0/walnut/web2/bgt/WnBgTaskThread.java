@@ -125,6 +125,16 @@ public class WnBgTaskThread extends WnBgThread {
                 }
                 log.infof("pop: task=%s", N);
 
+                // #505: 出队即删除，任务在开始执行前就已经不在队列里了。
+                // 万一进程被硬杀（SIGKILL / OOM / 断电），队列里再也找不到它们，
+                // 只能靠这几行日志把弹出来的任务补回去 —— 所以弹出就记下来。
+                if (log.isInfoEnabled()) {
+                    for (int k = 0; k < N; k++) {
+                        WnSysTask t = tasks.get(k);
+                        log.infof("pop[%d]: id=%s : %s", k, t.meta.id(), t.toString());
+                    }
+                }
+
                 // 准备一个 Thread 列表，一起执行
                 List<Thread> rtList = new ArrayList<>(tasks.size());
                 // 一个任务一个错误槽位：下标即任务下标（见 #501）
