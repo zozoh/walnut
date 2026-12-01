@@ -27,7 +27,7 @@ public class XoClientManager<T> {
         if (null == re || re.isExpired(now)) {
             // 再次获取
             synchronized (clients) {
-                re = clients.get(name);
+                re = clients.get(key);
                 if (null == re || re.isExpired(now)) {
                     // 过期了，就关闭
                     if (null != re) {
