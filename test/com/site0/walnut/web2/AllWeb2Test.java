@@ -16,5 +16,6 @@ import com.site0.walnut.util.WnServiceGateTest;
 @RunWith(Suite.class)
 @Suite.SuiteClasses({Jetty05ChainTest.class, Jetty06SwitchSessionTest.class, Jetty07AppTest.class,
                      Jetty08ObjTest.class, Jetty09HttpApiTest.class, Jetty16CorsTest.class,
-                     WnServiceGateTest.class, AppLoadFallbackTest.class, AllBgtTest.class})
+                     WnServiceGateTest.class, WnHttpRangeWritersTest.class, AppLoadFallbackTest.class,
+                     AllBgtTest.class})
 public class AllWeb2Test {}

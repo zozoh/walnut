@@ -4,7 +4,7 @@ import java.io.File;
 
 import com.site0.walnut.util.Wfiles;
 
-public class AbstractCheapParsingTest {
+public abstract class AbstractCheapParsingTest {
 
     protected String _Fxml(String name) {
         return _F(name, "xml");
