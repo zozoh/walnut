@@ -139,9 +139,13 @@ public class WnBgTaskThreadErrorsTest {
     }
 
     static WnSysTask task(String name, String cmd) {
+        return task(name, cmd, "bob");
+    }
+
+    static WnSysTask task(String name, String cmd, String user) {
         WnIoObj o = new WnIoObj();
         o.name(name);
-        o.put("user", "bob");
+        o.put("user", user);
         o.put("command", cmd);
         return new WnSysTask(o, new byte[0]);
     }
@@ -201,6 +205,44 @@ public class WnBgTaskThreadErrorsTest {
                    captor.lines.stream().anyMatch(l -> l.contains("Run Task[1] Error")));
         assertTrue("#501: errCount 应当是 1，实际日志 " + captor.lines,
                    captor.lines.stream().anyMatch(l -> l.contains("errCount=1")));
+    }
+
+    /**
+     * 任务用户查不到（checkUser 抛异常）时，只跳过这一个任务，同批其它任务照常执行。
+     * <p>
+     * 之前 checkUser 没有包裹：它在「准备线程」阶段抛异常，直接跳出整个批次准备循环，
+     * 而 popAllTasks 早已把任务出队删除 → 整批任务无声消失。
+     */
+    @Test(timeout = 20000)
+    public void missing_user_skips_only_that_task() throws Exception {
+        WnUser user = mock(WnUser.class);
+        when(user.getId()).thenReturn("u1");
+        when(user.getName()).thenReturn("bob");
+
+        WnLoginApi auth = mock(WnLoginApi.class);
+        when(auth.checkUser("bob")).thenReturn(user);
+        when(auth.checkUser("ghost")).thenThrow(com.site0.walnut.api.err.Er.create("e.auth.account.noexists",
+                                                                                  "ghost"));
+
+        WnServiceHolder holder = new WnServiceHolder();
+        holder.setLoginApi(auth);
+        FakeTaskApi taskApi = new FakeTaskApi(Arrays.asList(task("t0", "ok", "bob"),
+                                                           task("t1", "boom", "ghost")));
+        holder.setTaskApi(taskApi);
+
+        WnServiceFactory factory = mock(WnServiceFactory.class);
+        when(factory.getServiceHolder()).thenReturn(holder);
+
+        WnBgTaskThread bgt = new WnBgTaskThread(factory, mock(WnRun.class), null);
+        bgt.start();
+        bgt.join(10000);
+
+        assertFalse("BGT_TASK 应该在批次跑完后自己退出", bgt.isAlive());
+        assertTrue("任务线程不应被未捕获异常炸掉，实际 " + uncaught, uncaught.isEmpty());
+        assertTrue("用户查不到的那个任务应当被跳过，实际执行了 " + taskApi.ran,
+                   taskApi.ran.size() == 1 && taskApi.ran.contains("ok"));
+        assertTrue("应当留下 checkUser 失败的日志，实际 " + captor.lines,
+                   captor.lines.stream().anyMatch(l -> l.contains("checkUser Failed")));
     }
 
     /** 这一条是防护性检查：确认用例本身能观察到 AIOOBE，而不是无声通过 */

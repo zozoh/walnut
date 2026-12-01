@@ -32,8 +32,8 @@ import com.site0.walnut.web2.service.WnServiceFactory;
 /**
  * 系统后台任务消费线程（对应旧 {@code WnBgRunTaskConsumer}）。
  * <p>
- * 与旧实现的差别：线程自己持有 {@link WnServiceFactory} 引用取服务，不依赖 Nutz； 停机语义继承
- * {@link WnBgThread}（发信号 + 死等，在跑的批次必须跑完）。
+ * 与旧实现的差别：线程自己持有 {@link WnServiceFactory} 引用取服务，不依赖 Nutz； 停机语义继承 {@link WnBgThread}（发信号 +
+ * 死等，在跑的批次必须跑完）。
  */
 public class WnBgTaskThread extends WnBgThread {
 
@@ -135,7 +135,21 @@ public class WnBgTaskThread extends WnBgThread {
                     WnSysTask task = tasks.get(i);
                     // 得到任务的用户
                     String userName = task.meta.getString("user");
-                    WnUser user = auth.checkUser(userName);
+                    // 不能先赋 null 再在 try 里赋值：那样 user 就不是 effectively final，
+                    // 下面匿名 Runnable 捕获它会编译失败
+                    WnUser user;
+                    try {
+                        user = auth.checkUser(userName);
+                    }
+                    catch (Throwable e) {
+                        if (log.isInfoEnabled()) {
+                            log.infof("task-%d: checkUser Failed, unm=%s : %s",
+                                      i,
+                                      userName,
+                                      task.toString());
+                        }
+                        continue;
+                    }
                     String userId = null;
                     if (null != user) {
                         userId = user.getId();
