@@ -3,6 +3,8 @@ package com.site0.walnut.web2.bgt;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.nutz.lang.random.R;
 import org.nutz.lang.random.StringGenerator;
@@ -24,14 +26,16 @@ import com.site0.walnut.util.Wlang;
 import com.site0.walnut.util.Wlog;
 import com.site0.walnut.util.Wn;
 import com.site0.walnut.util.WnRun;
+import com.site0.walnut.util.Ws;
 import com.site0.walnut.web2.service.WnServiceFactory;
 
 /**
  * 系统后台任务消费线程（对应旧 {@code WnBgRunTaskConsumer}）。
  * <p>
- * 与旧实现的差别：线程自己持有 {@link WnServiceFactory} 引用取服务，不依赖 Nutz； 提供可中断的 {@link #shutdown()}。
+ * 与旧实现的差别：线程自己持有 {@link WnServiceFactory} 引用取服务，不依赖 Nutz； 停机语义继承
+ * {@link WnBgThread}（发信号 + 死等，在跑的批次必须跑完）。
  */
-public class WnBgTaskThread extends Thread {
+public class WnBgTaskThread extends WnBgThread {
 
     private static final WnLog log = Wlog.getBG_TASK();
 
@@ -47,7 +51,10 @@ public class WnBgTaskThread extends Thread {
 
     private final WnServiceHolder services;
 
-    private volatile boolean stopping;
+    /**
+     * 在跑的任务：任务线程 -> 任务描述。停机心跳时输出，否则只能看到「还在等」，看不到在等谁。
+     */
+    private final Map<Thread, String> inFlight = new ConcurrentHashMap<>();
 
     public WnBgTaskThread(WnServiceFactory factory, WnRun run, WnSession rootSession) {
         super("BGT_TASK");
@@ -56,27 +63,14 @@ public class WnBgTaskThread extends Thread {
         this.run = run;
         this.rootSession = rootSession;
         this.services = factory.getServiceHolder();
-        this.setDaemon(true);
     }
 
-    /**
-     * 优雅停止：interrupt + join(5s)。可重复调用。
-     */
-    public void shutdown() {
-        if (!this.isAlive()) {
-            return;
+    @Override
+    public String describeInFlight() {
+        if (inFlight.isEmpty()) {
+            return "-";
         }
-        stopping = true;
-        this.interrupt();
-        try {
-            this.join(5000);
-        }
-        catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        if (this.isAlive()) {
-            log.warn("BGT_TASK still alive after 5s, running tasks will finish on their own (daemon)");
-        }
+        return inFlight.size() + " running: " + String.join(" | ", inFlight.values());
     }
 
     /**
@@ -115,7 +109,7 @@ public class WnBgTaskThread extends Thread {
         q.setLimit(1000);
 
         // 进入主循环
-        while (!stopping) {
+        while (!isStopping()) {
             try {
                 // 确保会话是激活的
                 auth.touchSession(rootSession);
@@ -185,11 +179,21 @@ public class WnBgTaskThread extends Thread {
                             catch (WnSysTaskException e) {
                                 errors[threadI] = e;
                             }
+                            catch (Throwable e) {
+                                WnSysTaskException e2 = new WnSysTaskException(e);
+                                errors[threadI] = e2;
+                                log.warnf("Task[%d] failed: %s", threadI, task.meta.name());
+                            }
+                            // 收尾：不管怎么结束，都要从在跑清单里摘掉（#506）
+                            finally {
+                                inFlight.remove(Thread.currentThread());
+                            }
                         }
                     }, threadName);
                     // 守护线程：极端情况下（任务内部吞掉中断）也不阻塞 JVM 退出
                     rt.setDaemon(true);
                     rtList.add(rt);
+                    inFlight.put(rt, taskDesc(task));
                 }
 
                 // 启动线程
@@ -259,6 +263,17 @@ public class WnBgTaskThread extends Thread {
         }
         // 退出日志
         log.info("quit safely");
+    }
+
+    /**
+     * 任务描述：优先用命令，没命令用名字；心跳里要能一眼看出在跑谁。
+     */
+    private static String taskDesc(WnSysTask task) {
+        String cmd = task.meta.getString("command");
+        if (Ws.isBlank(cmd)) {
+            return task.meta.name();
+        }
+        return cmd;
     }
 
 }

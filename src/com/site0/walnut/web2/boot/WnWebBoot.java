@@ -20,9 +20,11 @@ import com.site0.walnut.util.Wlog;
 import com.site0.walnut.util.Wn;
 import com.site0.walnut.util.WnSysRuntime;
 import com.site0.walnut.util.WnConfig;
+import com.site0.walnut.util.WnStop;
 import com.site0.walnut.web2.bgt.WnBgCronThread;
 import com.site0.walnut.web2.bgt.WnBgScheduleThread;
 import com.site0.walnut.web2.bgt.WnBgTaskThread;
+import com.site0.walnut.web2.bgt.WnBgThread;
 import com.site0.walnut.web2.bgt.WnExpiObjTableCleaner;
 import com.site0.walnut.web2.service.WnServiceFactory;
 
@@ -51,13 +53,13 @@ public class WnWebBoot {
      */
     private String rs;
 
-    private Thread bgtTask;
+    private WnBgThread bgtTask;
 
-    private Thread bgtSchedule;
+    private WnBgThread bgtSchedule;
 
-    private Thread bgtCron;
+    private WnBgThread bgtCron;
 
-    private Thread expiCleaner;
+    private WnBgThread expiCleaner;
 
     private boolean setup;
 
@@ -136,7 +138,16 @@ public class WnWebBoot {
             return;
         }
         destroyed = true;
-        // 先停后台线程，再释放连接
+
+        // 1) 先发进程级停机信号：四个线程会在下一个安全点自己退出，
+        //    在跑的任务靠 sys.isStopping() 收尾，不靠猜时间
+        WnStop.request();
+
+        // 2) 叫醒睡在 wait() 里的线程。信号是「读得到」，叫不醒阻塞中的 wait；
+        //    不先叫醒，后面 join 会被最长的那个睡眠拖住（BGT_CRON 会睡 4 分钟）
+        __wakeBgt();
+
+        // 3) 死等四个线程真的结束，然后才释放连接（顺序无所谓：信号已经先发了）
         __stopBgt(bgtTask, "BGT_TASK");
         __stopBgt(bgtSchedule, "BGT_SCHEDULE");
         __stopBgt(bgtCron, "BGT_CRON");
@@ -230,25 +241,24 @@ public class WnWebBoot {
         }
     }
 
-    private void __stopBgt(Thread t, String name) {
-        if (null == t || !t.isAlive()) {
+    private void __wakeBgt() {
+        for (WnBgThread t : new WnBgThread[]{bgtTask, bgtSchedule, bgtCron, expiCleaner}) {
+            if (null != t && t.isAlive()) {
+                t.interrupt();
+            }
+        }
+    }
+
+    /**
+     * 停一个后台线程：{@link WnBgThread#shutdown()} 是 interrupt + 死等，幂等。
+     */
+    private void __stopBgt(WnBgThread t, String name) {
+        if (null == t) {
             return;
         }
-        log.infof("interrupt %s ...", name);
-        t.interrupt();
-        try {
-            t.join(5000);
-        }
-        catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        if (t.isAlive()) {
-            log.warnf("%s still alive after 5s, give up waiting (daemon killer will handle)",
-                      name);
-        }
-        else {
-            log.infof("%s stopped", name);
-        }
+        log.infof("stop %s ...", name);
+        t.shutdown();
+        log.infof("%s stopped", name);
     }
 
     /**

@@ -23,9 +23,10 @@ import com.site0.walnut.web2.service.WnServiceFactory;
 /**
  * 分钟计划任务线程（对应旧 {@code WnBgRunScheduleConsumer}）。
  * <p>
- * 与旧实现的差别：线程自己持有 {@link WnServiceFactory} 引用取服务，不依赖 Nutz； 提供可中断的 {@link #shutdown()}。
+ * 与旧实现的差别：线程自己持有 {@link WnServiceFactory} 引用取服务，不依赖 Nutz； 停机语义继承
+ * {@link WnBgThread}。
  */
-public class WnBgScheduleThread extends Thread {
+public class WnBgScheduleThread extends WnBgThread {
 
     private static final WnLog log = Wlog.getBG_SCHEDULE();
 
@@ -37,26 +38,6 @@ public class WnBgScheduleThread extends Thread {
         super("BGT_SCHEDULE");
         this.scheduleApi = factory.getServiceHolder().getScheduleApi();
         this.services = factory.getServiceHolder();
-        this.setDaemon(true);
-    }
-
-    /**
-     * 优雅停止：interrupt + join(5s)。可重复调用。
-     */
-    public void shutdown() {
-        if (!this.isAlive()) {
-            return;
-        }
-        this.interrupt();
-        try {
-            this.join(5000);
-        }
-        catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        if (this.isAlive()) {
-            log.warn("BGT_SCHEDULE still alive after 5s, give up waiting (daemon)");
-        }
     }
 
     @Override
@@ -67,7 +48,7 @@ public class WnBgScheduleThread extends Thread {
         Wlang.quiteSleep(delayMs);
 
         // 进入主循环
-        while (!Thread.interrupted()) {
+        while (!isStopping()) {
             try {
                 // 准备查询对象（仅查当前时间槽）
                 WnSysScheduleQuery q = new WnSysScheduleQuery();

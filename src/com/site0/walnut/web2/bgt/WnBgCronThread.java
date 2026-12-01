@@ -26,9 +26,10 @@ import com.site0.walnut.web2.service.WnServiceFactory;
 /**
  * 定期任务加载线程（对应旧 {@code WnBgRunCronConsumer}）。
  * <p>
- * 与旧实现的差别：线程自己持有 {@link WnServiceFactory} 引用取服务，不依赖 Nutz； 提供可中断的 {@link #shutdown()}。
+ * 与旧实现的差别：线程自己持有 {@link WnServiceFactory} 引用取服务，不依赖 Nutz； 停机语义继承
+ * {@link WnBgThread}。
  */
-public class WnBgCronThread extends Thread {
+public class WnBgCronThread extends WnBgThread {
 
     private static final WnLog log = Wlog.getBG_CRON();
 
@@ -49,26 +50,6 @@ public class WnBgCronThread extends Thread {
         this.scheduleApi = factory.getServiceHolder().getScheduleApi();
         this.services = factory.getServiceHolder();
         this.amount = amount;
-        this.setDaemon(true);
-    }
-
-    /**
-     * 优雅停止：interrupt + join(5s)。可重复调用。
-     */
-    public void shutdown() {
-        if (!this.isAlive()) {
-            return;
-        }
-        this.interrupt();
-        try {
-            this.join(5000);
-        }
-        catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        if (this.isAlive()) {
-            log.warn("BGT_CRON still alive after 5s, give up waiting (daemon)");
-        }
     }
 
     @Override
@@ -83,7 +64,7 @@ public class WnBgCronThread extends Thread {
         Wlang.quiteSleep(aheadSleep);
 
         // 进入主循环
-        while (!Thread.interrupted()) {
+        while (!isStopping()) {
             try {
                 if (log.isDebugEnabled()) {
                     log.debug("wakeup");

@@ -24,7 +24,7 @@ import com.site0.walnut.util.Wtimes;
  * 线程名 {@code OBJ_EXPI_CLEANER}，由 {@code WnWebBoot} 启动/停止，配置见
  * {@code conf/web.properties} 的 {@code expi-obj-clean-*}。
  */
-public class WnExpiObjTableCleaner extends Thread {
+public class WnExpiObjTableCleaner extends WnBgThread {
 
     private static final WnLog log = WnLogs.getBG_CLEARNER();
 
@@ -53,8 +53,6 @@ public class WnExpiObjTableCleaner extends Thread {
         this.sleepInterval = sleepInterval;
         this.cleanLimit = cleanLimit;
         this.cleanHold = cleanHold;
-        // 守护线程：destroy 已会 interrupt；万一中断被吞也不阻塞 JVM 退出
-        this.setDaemon(true);
     }
 
     @Override
@@ -64,7 +62,7 @@ public class WnExpiObjTableCleaner extends Thread {
             log.infof("ExpiObjTable(%s)   - sleepInterval : %d", myName, sleepInterval);
             log.infof("ExpiObjTable(%s)   - cleanLimit    : %d", myName, cleanLimit);
             log.infof("ExpiObjTable(%s)   - cleanHold     : %d", myName, cleanHold);
-            while (!isInterrupted()) {
+            while (!isStopping()) {
                 try {
                     __in_loop();
                 }
@@ -95,8 +93,8 @@ public class WnExpiObjTableCleaner extends Thread {
         // 首先接手一批
         List<WnExpiObj> list = table.takeover(myName, cleanHold, cleanLimit);
 
-        // 一直清除到没有候选
-        while (!list.isEmpty()) {
+        // 一直清除到没有候选；停机信号来了也别再接手新的一批
+        while (!list.isEmpty() && !isStopping()) {
             log.infof("ExpiObjTable(%s) : takeover %d objs for clean", myName, list.size());
             // 得到自己的 holdTime
             long hold = list.get(0).getHoldTime();

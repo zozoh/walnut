@@ -13,6 +13,18 @@ public interface JsExecContext {
     String getAccountName();
 
     /**
+     * 停机信号（#506）：等价于 {@link WnStop#isStopping()}。
+     * <p>
+     * 供 jsbin 里直接写 {@code sys.isStopping()}：长任务必须在循环里轮询它，
+     * 停机时才可能在安全点退出。
+     *
+     * @return true 表示进程正在停机
+     */
+    default boolean isStopping() {
+        return WnStop.isStopping();
+    }
+
+    /**
      * 
      * 便捷根据路径查找对象，如果不存在，返回 null
      * 

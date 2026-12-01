@@ -9,5 +9,8 @@ import org.junit.runners.Suite;
 @RunWith(Suite.class)
 @Suite.SuiteClasses({WnBgTaskThreadWaitTest.class,
                      WnBgTaskThreadErrorsTest.class,
-                     WnExpiObjTableCleanerTest.class})
+                     WnExpiObjTableCleanerTest.class,
+                     WnBgThreadTest.class,
+                     WnBgTaskThreadShutdownTest.class,
+                     WnWebBootDestroyTest.class})
 public class AllBgtTest {}
