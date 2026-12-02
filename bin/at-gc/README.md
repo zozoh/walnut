@@ -1,8 +1,8 @@
 # at-gc — ATEST 报告归档
 
-`atest/report/` 每跑一次就多一组文件；本工具**只保留最近 N 次**，更早的压成
-一个 zip 后删除原件；`archive/` 里放久了的 zip 也会按 `--archive-days`
-（**默认保留 30 天**）清掉。`at-run` 跑完会自动调用它，日常不用手敲。
+`atest/report/` 里的**已保存**报告只保留最近 N 次，更早的压成一个 zip 后删除原件；
+`last/` 是当前报告，永不归档、也不计入 N；`archive/` 里放久了的 zip 也会按
+`--archive-days`（**默认保留 30 天**）清掉。`at-run` 跑完会自动调用它，日常不用手敲。
 
 ```text
 python bin/at-gc/at-gc.py [--dir <项目>] [--root NAME] [--keep N]
@@ -24,18 +24,20 @@ atest/report/<ts>/cases/<CASE-ID>/… atest/report/<ts>/<CASE-ID>/…   （证�
 - 新一代：`<ts>/report.json` 存在 → **整个 `<ts>/` 目录**算一次执行；
 - 旧一代：`<ts>.json` 存在 → `<ts>.json` + 同名前缀的 `.md` / `.actual.json`
   + `<ts>/` 证据目录算一次执行；
-- `latest.json` / `latest.md` 是"最近一次的副本"，**任何形态都永不归档**。
+- `last/` 是当前报告，永不归档、不计入保留数；
+- `latest.json` / `latest.md` 是上一代文件，**忽略**（不再维护）。
 
 ## 保留规则
 
 - 按时间戳（`YYYYMMDDTHHMMSS`，同一秒重复跑会带 `-2` 序号）排序；
-- 最新 `N` 次原样保留。`N` = `--keep` > `atest.json` 的 `report_keep` > `3`；
+- 最新 `N` 个**保存报告**原样保留。`N` = `--keep` > `atest.json` 的 `report_keep` > `3`；
 - 更早的每个 `<ts>` 打成一个 `atest/report/archive/<ts>.zip`；
+- `last/` 不参与排序/保留/归档；
 - 正在写的报告**跳过**：
   - 新形态缺 `<ts>/report.json`（`at-run` 最后才写主报告）；
   - 旧形态缺 `<ts>.json`；
   - 主报告 json 的 mtime 在 **5 分钟内**；
-- 名字不是时间戳、也不是 `latest.*` / `archive/` 的顶层条目：跳过并计入
+- 名字不是时间戳、也不是 `last/` / `latest.*` / `archive/` 的顶层条目：跳过并计入
   `skipped`（`reason: "invalid-name"`），不删。
 
 ## zip 里的布局（统一成新一代）

@@ -6,11 +6,14 @@
 一条命令、纯读、可重复：**只读 JSON 报告与证据里的 `summary.txt`，不执行用例、不连实例**。
 
 ```text
-新布局（ATESET-16 起，一次执行一个目录）:
-<root>/report/<timestamp>/report.json   →   <root>/report/<timestamp>/report.md + latest.md
+当前报告（last）:
+<root>/report/last/report.json           →   <root>/report/last/report.md
+
+保存的历史报告:
+<root>/report/<timestamp>/report.json    →   <root>/report/<timestamp>/report.md
 
 旧布局（历史扁平报告，不迁移）:
-<root>/report/<timestamp>.json          →   <root>/report/<timestamp>.md + latest.md
+<root>/report/<timestamp>.json           →   <root>/report/<timestamp>.md
 ```
 
 Markdown 由工具生成，不让模型手写——省 token、可复现、格式稳定。
@@ -18,13 +21,14 @@ Markdown 由工具生成，不让模型手写——省 token、可复现、格�
 ## 用法
 
 ```bash
-# 最近一次（<root>/report/latest.json），md 写回它所属的那次目录
+# 当前报告（<root>/report/last/report.json），md 写 last/report.md
 python bin/at-report/at-report.py
 
-# 显式写 latest，等价于上一条
+# 显式写 last，等价于上一条
 python bin/at-report/at-report.py latest
+python bin/at-report/at-report.py last
 
-# 指定某一次执行（新布局：<ts> 目录 / <ts>/report.json）
+# 指定某一次保存报告（<ts> 目录 / <ts>/report.json）
 python bin/at-report/at-report.py 20261113T172335
 python bin/at-report/at-report.py atest/report/20261113T172335
 
@@ -38,7 +42,7 @@ python bin/at-report/at-report.py --dir D:/work/myproj --root spec
 
 | 参数 | 说明 |
 |------|------|
-| `REPORT` | `latest`（缺省）读 `<root>/report/latest.json`；也可给 `<ts>` 目录 / `<ts>.json` / 任意报告 JSON 路径。相对路径先按 `--dir`、再按 `<root>/report/` 解析 |
+| `REPORT` | `latest` / `last`（缺省）读 `<root>/report/last/report.json`；也可给 `<ts>` 目录 / `<ts>.json` / 任意报告 JSON 路径。相对路径先按 `--dir`、再按 `<root>/report/` 解析 |
 | `--dir DIR` | 项目目录，默认当前目录 |
 | `--root NAME` | 集成测试根目录名；缺省读 `<dir>/atest.json` 的 `root`，再缺省 `atest` |
 
@@ -53,11 +57,12 @@ python bin/at-report/at-report.py --dir D:/work/myproj --root spec
 stdout 先打印两行人读摘要，**最后一行是单行 JSON**（机器解析用）：
 
 ```json
-{"ok":true,"source":"atest/report/latest.json","report":"atest/report/20261113T145550/report.md","latest":"atest/report/latest.md","timestamp":"20261113T145550","total":4,"passed":4,"failed":0,"blocked":0,"trend":{"previous":"20261113T145446","new_red":[],"fixed":[],"still_red":[],"added":[],"removed":[]},"exit":0}
+{"ok":true,"source":"atest/report/last/report.json","report":"atest/report/last/report.md","latest":"atest/report/last/report.md","timestamp":"2026-11-13T14:55:50+08:00","total":4,"passed":4,"failed":0,"blocked":0,"trend":{"previous":"20261113T145446","new_red":[],"fixed":[],"still_red":[],"added":[],"removed":[]},"exit":0}
 ```
 
 - `report` / `latest` / `source` 都是**相对项目根**的路径，可直接贴进文档；
-- `trend.previous` 是上一份的运行 ID（首份为 `null`）；
+  `latest` 是本次生成的 `report.md` 的兼容别名（不是文件）；
+- `trend.previous` 是上一份**保存**报告的运行 ID（首份为 `null`）；
 - 出错时只有一行 JSON：`{"ok": false, "error": "..."}`。
 
 ## 报告结构
@@ -110,9 +115,9 @@ stdout 先打印两行人读摘要，**最后一行是单行 JSON**（机器解�
 
 ## 趋势怎么算
 
-「上一份」= 同一 `<root>/report/` 下、运行 ID 严格小于当前份的**最大**那份；
-新旧两种盘上形态都认（`<ts>/report.json` 与 `<ts>.json`），`latest.json`
-永远排除（它只是副本）。
+「上一份」= 同一 `<root>/report/` 下、运行 ID 严格小于当前份的**最大**保存报告；
+新旧两种盘上形态都认（`<ts>/report.json` 与 `<ts>.json`），`last/` 与旧
+`latest.json` 永远排除。当前是 last 时，和最近一份保存报告比。
 
 | 分类 | 判定 |
 |------|------|
@@ -126,17 +131,15 @@ stdout 先打印两行人读摘要，**最后一行是单行 JSON**（机器解�
 
 ## 路径与可移植性
 
-- 证据路径一律**相对项目根**：at-run 新报告直接写
-  `atest/report/<ts>/cases/<CASE-ID>`，渲染时原样保留；旧报告的 `evidence_dir`
-  是绝对路径，渲染时同样转成相对项目根——报告整体挪走也不失效；
+- 证据路径一律**相对项目根**：at-run 当前报告直接写
+  `atest/report/last/cases/<CASE-ID>`，保存报告写 `<ts>/cases/<CASE-ID>`，
+  渲染时原样保留；旧报告的 `evidence_dir` 是绝对路径，渲染时同样转成相对项目根
+  ——报告整体挪走也不失效；
 - 相对 `evidence_dir` 按项目根解析（不是按当前目录），旧绝对路径原样可用；
 - 万一 `evidence_dir` 不在项目根下（人为构造的报告），原样保留绝对路径，不猜；
-- Markdown 落点：新布局进 `<ts>/report.md`，旧版扁平仍在顶层 `<ts>.md`；
-  `latest` 按与 `latest.json` 逐字节一致的那次执行定位；
-- 重复生成同一份会**覆盖**同名 `.md` 与 `latest.md`（纯函数，幂等）。
-
-> `latest.md` 的含义是「**最近一次生成的**报告」，不是「最新时间戳的报告」：
-> 用位置参数回放旧 JSON 时它也会被刷新。想保留旧视图请先复制走。
+- Markdown 落点：last 进 `last/report.md`，保存报告进 `<ts>/report.md`，
+  旧版扁平仍在顶层 `<ts>.md`；
+- 重复生成同一份会**覆盖**同名 `.md`（纯函数，幂等）。
 
 ## 读哪些 JSON 字段
 
@@ -157,5 +160,6 @@ stdout 先打印两行人读摘要，**最后一行是单行 JSON**（机器解�
 - 趋势只比上一份，不做历史聚合（需要趋势图时用 `at-gc` 之后的归档另做）；
 - 截图 / 二进制证据不内嵌，只给路径；
 - 中文列宽不做 padding 对齐（Markdown 表格本来就不保证等宽，别为对齐破坏 diff）；
-- 报告与 `latest.md` 都在 `<root>/report/` 下，该目录已由 `at-init-cases` 写进 `.gitignore`；
+- 报告与 `report.md` 都在 `<root>/report/` 下（last 或保存目录），该目录已由
+  `at-init-cases` 写进 `.gitignore`；
 - 生成物 UTF-8 无 BOM、LF；Windows 控制台用 UTF-8 输出，避免中文乱码。

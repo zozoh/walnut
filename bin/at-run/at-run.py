@@ -6,14 +6,17 @@ at-run — ATEST 运行器（v2）
 一条命令串起 ATEST 的三件事：
 
     --check                 只校验用例（字段 / 命名 / 四节 / 期望声明一致性），不执行
-    （无参数）              发现用例 → 解析实例 → 复用会话 → 逐例执行 → 写 JSON 报告
+    （无参数）              发现用例 → 解析实例 → 复用会话 → 逐例执行 →
+                            写 <root>/report/last/（下一次默认 run 覆盖）
+    --save                  本次报告另存为 <root>/report/<ts>/ 历史快照
     --record                同一次执行，另把每例 actual 写到
-                            <root>/report/<ts>/actual.json，供 bin/at-baseline 建基线；
-                            该模式**不比较期望**（录制不是验收，绿以普通运行为准）
+                            <root>/report/last/actual.json，供 bin/at-baseline 建基线；
+                            该模式**不比较期望**（录制不是验收，绿以普通运行为准），
+                            并自动按 --save 保存一份历史快照。
     --only                  选例执行；--stop-on-fail 遇到红灯即停
     --instance L1|L2        跑哪一级实例（缺省读 atest.json 的 instance）
     --reset                 整批执行前先跑 <root>/cleanup.py（套件级清理）
-    --no-gc                 跑完不自动归档旧报告（缺省会自动调用 bin/at-gc）
+    --no-gc                 跑完不自动归档已保存的历史报告（缺省会自动调用 bin/at-gc）
 
 夹具（ATESET-05 / 15）：静态布局写进夹具模板，用例脚本用 `atlib.fixture()`
 调 Walnut 自己的 `app init` 铺进域；非幂等用例另带
@@ -65,22 +68,26 @@ at-run — ATEST 运行器（v2）
     不认识 / 混用多个 matcher → --check 报 expected-invalid。
 
 报告（JSON，唯一源；Markdown 归 07）:
-    <root>/report/<timestamp>/report.json  +  同内容的 latest.json
-    <root>/report/<timestamp>/report.md    由 bin/at-report 生成
-    <root>/report/<timestamp>/actual.json  仅 --record：{CASE-ID: actual} + _meta
-    <root>/report/<timestamp>/cases/<CASE-ID>/…  每例证据
+    <root>/report/last/report.json          当前报告（每次默认 run 覆盖）
+    <root>/report/last/cases/<CASE-ID>/…    每例证据
+    <root>/report/last/report.md            由 bin/at-report 生成
+    <root>/report/last/actual.json          仅 --record：{CASE-ID: actual} + _meta
+    <root>/report/<timestamp>/              仅 --save/--record：自包含历史快照
     {"schema","timestamp","instance","instance_source","total","passed",
      "failed","blocked","cases":[{"caseID","status","duration_ms","evidence_dir",
      "diff","evidence"}]}
     报告内路径一律**相对项目根 + `/`**（evidence_dir 如
-    atest/report/<ts>/cases/CASE-101，instance_source 如 atest.json）；
+    atest/report/last/cases/CASE-101，instance_source 如 atest.json）；
     stdout 摘要的 report / latest / actual 仍是绝对路径（给人复制粘贴），有意为之。
     schema = "atest-report/2"（v1 无此键，只增不改；v2 用例格式去掉 suite）；
     status = passed / failed / blocked（blocked = 未实现或缺基线，不算红）；
     evidence 是相对证据目录的文件清单（summary.txt / objects/… 等）。
-    写完后自动调用 bin/at-gc 归档旧报告（保留最近 atest.json 的 report_keep 次，
-    缺省 3）；归档失败只警告、不改变退出码，stdout 摘要的 archived = 本次归档数。
-    正在写的报告（含本次）由 at-gc 按"缺 json 或 5 分钟内改过"跳过，绝不动 latest.*。
+    --save 复制 last 到 <ts>/，并把副本里的 evidence_dir / actual 路径改写为
+    <ts>/…，保存报告自包含；保存失败只保留 last，退出码 2。
+    写完后自动调用 bin/at-gc 归档**已保存**的历史报告（保留最近 atest.json 的
+    report_keep 次，缺省 3）；last 永不归档。归档失败只警告、不改变退出码，
+    stdout 摘要的 archived = 本次归档数。正在写的保存报告由 at-gc 按
+    "缺 json 或 5 分钟内改过"跳过。
     stdout 摘要另有 session_created（本次是否新建会话：true = 自动登录新建，
     false = 复用已有会话），便于人确认没有悄悄换身份。
     逐例结果与结尾汇总的 stderr 日志带状态图标（✅ / ❌ / ⛔ / ⏭️）；控制台编码
@@ -98,12 +105,14 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import socket
 import subprocess
 import sys
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 EXIT_OK = 0
 EXIT_USAGE = 1
@@ -123,6 +132,12 @@ CREDS_SHAPE = '{"usr":"…","passwd":"…"}'
 ROOT_DEFAULT = "atest"
 # 集成测试根目录名：不许路径分隔符，也不许 . / ..（否则路径会跑出项目）
 ROOT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+
+# 报告布局：last 是当前报告（每次覆盖）；<ts>/ 是 --save 的历史快照。
+REPORT_DIR_NAME = "report"
+LAST_DIR_NAME = "last"
+LATEST_JSON = "latest.json"
+LATEST_MD = "latest.md"
 
 # 夹具（ATESET-05）：套件级清理脚本与 --check 的模板大小阈值
 CLEANUP_NAME = "cleanup.py"
@@ -231,20 +246,21 @@ EPILOG = """\
   不认识 / 多 matcher 混用 / 放在期望根上 → --check 报 expected-invalid
 
 报告:
-  <root>/report/<timestamp>/report.json 与同内容 latest.json
-  <root>/report/<timestamp>/report.md（由 bin/at-report 生成）
-  <root>/report/<timestamp>/actual.json（仅 --record，喂给 bin/at-baseline）
-  <root>/report/<timestamp>/cases/<CASE-ID>/（每例证据）
+  <root>/report/last/report.json（当前报告；每次默认 run 覆盖）
+  <root>/report/last/report.md（由 bin/at-report 生成）
+  <root>/report/last/actual.json（仅 --record，喂给 bin/at-baseline）
+  <root>/report/last/cases/<CASE-ID>/（每例证据）
+  --save / --record 另存 <root>/report/<timestamp>/ 自包含快照
   schema = "atest-report/2"（03 的顶层键保留；用例格式 v2 去掉 suite；只增不改）
   cases[] = {"caseID","status","duration_ms","evidence_dir","diff","evidence"}
   status = passed / failed / blocked（blocked 不算红）
   evidence = 相对证据目录的文件清单（summary.txt / objects/…）
-  报告内路径一律相对项目根 + `/`（evidence_dir 如 atest/report/<ts>/cases/CASE-101，
+  报告内路径一律相对项目根 + `/`（evidence_dir 如 atest/report/last/cases/CASE-101，
   instance_source 如 atest.json）；stdout 摘要的 report / latest / actual 是绝对
   路径（方便复制粘贴）——这个差异是有意的，别把它当 bug。
-  跑完自动调用 bin/at-gc 归档旧报告（保留最近 report_keep 次，缺省 3）：
-  stderr 打印 at-gc 的摘要，stdout JSON 多一个 archived = 本次归档数；
-  --no-gc 关闭；at-gc 失败只警告，不改变本次退出码。
+  跑完自动调用 bin/at-gc 归档**已保存**的历史报告（保留最近 report_keep 次，
+  缺省 3）；last 永不归档。stderr 打印 at-gc 的摘要，stdout JSON 多一个
+  archived = 本次归档数；--no-gc 关闭；at-gc 失败只警告，不改变本次退出码。
 
 --check 错误码:
   filename-mismatch / caseid-invalid / missing-field / removed-field /
@@ -262,7 +278,9 @@ EPILOG = """\
 示例:
   python bin/at-run/at-run.py --check
   python bin/at-run/at-run.py --check bin/at-init-cases/tmpl/CASE-001.md
-  python bin/at-run/at-run.py --record
+  python bin/at-run/at-run.py --instance L1       # 写 report/last，下一次覆盖
+  python bin/at-run/at-run.py --save              # 另存 <ts>/ 历史快照
+  python bin/at-run/at-run.py --record            # 录 actual + 自动保存快照
   python bin/at-run/at-run.py --instance L1 --only CASE-001,CASE-002
   python bin/at-run/at-run.py --instance L1 --reset
   python bin/at-run/at-run.py --instance L2 --stop-on-fail
@@ -1652,6 +1670,91 @@ def unique_run_id(report_base, started):
     return candidate
 
 
+def prepare_last_dir(last_dir: Path) -> None:
+    """清空并重建当前报告目录；失败抛 EnvError（退出码 2）。
+
+    调用时机必须在实例/会话预检之后，避免实例离线时先把上一份 last 清掉。
+    """
+    last_dir = Path(last_dir)
+    try:
+        if last_dir.is_dir():
+            shutil.rmtree(last_dir)
+        elif last_dir.exists():
+            last_dir.unlink()
+        last_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise EnvError("清空当前报告目录 %s 失败：%s" % (last_dir, e))
+
+
+def remove_legacy_latest(report_base: Path) -> None:
+    """删除旧的 latest.json / latest.md；失败只警告，不影响本次结果。"""
+    report_base = Path(report_base)
+    for name in (LATEST_JSON, LATEST_MD):
+        path = report_base / name
+        try:
+            if path.is_file():
+                path.unlink()
+        except OSError as e:
+            print("at-run: 删除旧文件 %s 失败（不影响结果）：%s"
+                  % (path, e), file=sys.stderr)
+
+
+def _rewrite_saved_path(value: Any, old_prefix: str, new_prefix: str) -> Any:
+    """把 last/… 相对路径改成 <ts>/…；不是该前缀的原样返回。"""
+    if not isinstance(value, str):
+        return value
+    if value == old_prefix:
+        return new_prefix
+    prefix = old_prefix + "/"
+    if value.startswith(prefix):
+        return new_prefix + value[len(old_prefix):]
+    return value
+
+
+def save_last_snapshot(project: Path, last_dir: Path,
+                       saved_id: str) -> tuple[Path, Path | None]:
+    """把 last/ 复制成 <ts>/ 自包含快照；返回 (report.json, actual.json|None)。"""
+    project = Path(project)
+    last_dir = Path(last_dir)
+    saved_dir = last_dir.parent / saved_id
+    old_prefix = rel(last_dir, project)
+    new_prefix = rel(saved_dir, project)
+    source_report = last_dir / "report.json"
+    if not source_report.is_file():
+        raise EnvError("保存报告失败：%s 不存在" % source_report)
+    if saved_dir.exists():
+        raise EnvError("保存报告失败：目标已存在 %s" % saved_dir)
+    try:
+        saved_dir.mkdir(parents=True)
+        cases = last_dir / "cases"
+        if cases.is_dir():
+            shutil.copytree(cases, saved_dir / "cases")
+        report = json.loads(read_text(source_report))
+        for case in report.get("cases") or []:
+            if isinstance(case, dict):
+                case["evidence_dir"] = _rewrite_saved_path(
+                    case.get("evidence_dir"), old_prefix, new_prefix)
+        if "actual" in report:
+            report["actual"] = _rewrite_saved_path(
+                report.get("actual"), old_prefix, new_prefix)
+        write_json(saved_dir / "report.json", report)
+
+        saved_actual = None
+        source_actual = last_dir / "actual.json"
+        if source_actual.is_file():
+            actual_doc = json.loads(read_text(source_actual))
+            meta = actual_doc.get("_meta")
+            if isinstance(meta, dict):
+                meta["report"] = _rewrite_saved_path(
+                    meta.get("report"), old_prefix, new_prefix)
+            saved_actual = saved_dir / "actual.json"
+            write_json(saved_actual, actual_doc)
+        return saved_dir / "report.json", saved_actual
+    except (OSError, ValueError) as e:
+        shutil.rmtree(saved_dir, ignore_errors=True)
+        raise EnvError("保存报告到 %s 失败：%s" % (saved_dir, e))
+
+
 def run_cleanup(project, script, evidence, env_extra, timeout, label):
     """执行一个清理脚本（ATESET-05），证据落 evidence/。
 
@@ -1871,11 +1974,12 @@ def run_suite(project, args, root, config, config_path):
         return EXIT_USAGE
 
     started = datetime.now().astimezone()
-    report_base = project / root / "report"
-    run_id = unique_run_id(report_base, started)
-    run_dir = report_base / run_id
-    report_path = run_dir / "report.json"
-    latest_path = report_base / "latest.json"
+    report_base = project / root / REPORT_DIR_NAME
+    last_dir = report_base / LAST_DIR_NAME
+    run_dir = last_dir
+    report_path = last_dir / "report.json"
+    save_report = bool(args.save or args.record)
+    saved_id = unique_run_id(report_base, started) if save_report else None
 
     if not port_open(host, port):
         raise EnvError("实例 %s 端点 %s 连不上（探活 3s 超时）：智能体不启动实例，"
@@ -1885,6 +1989,9 @@ def run_suite(project, args, root, config, config_path):
     print("at-run: 会话 %s —— %s"
           % (se, "新建（自动登录）" if session_created else "复用已有会话"),
           file=sys.stderr)
+
+    # 探活/登录都过了才清旧 last：实例离线、配置错时保留上一份当前报告。
+    prepare_last_dir(last_dir)
 
     # 执行中 401：重登一次。重登失败的原因在本批内记住，避免每个用例都去
     # 撞同一堵墙；该例仍记 failed（不是 blocked）。
@@ -2140,18 +2247,29 @@ def run_suite(project, args, root, config, config_path):
         report["actual"] = rel(actual_path, project)
 
     write_json(report_path, report)
-    write_json(latest_path, report)
     if actual_path is not None:
         write_json(actual_path, actual_doc)
+    remove_legacy_latest(report_base)
 
-    # 报告落盘之后再归档旧报告（本次报告 mtime 是新的，at-gc 会跳过它）；
-    # 归档失败只警告，不改判定与退出码。
+    saved_report = None
+    saved_actual = None
+    saved_error = ""
+    if save_report:
+        try:
+            saved_report, saved_actual = save_last_snapshot(
+                project, last_dir, saved_id)
+        except EnvError as e:
+            saved_error = str(e)
+            print("at-run: %s" % saved_error, file=sys.stderr)
+
+    # 保存成功后才归档历史；保存失败属于环境失败，不动旧报告。
     archived = 0
-    if not args.no_gc:
+    if not saved_error and not args.no_gc:
         archived = run_gc(project, root)
 
-    exit_code = EXIT_OK if failed == 0 else EXIT_USAGE
-    summary = {"ok": failed == 0, "root": root,
+    exit_code = (EXIT_ENV if saved_error
+                 else EXIT_OK if failed == 0 else EXIT_USAGE)
+    summary = {"ok": failed == 0 and not saved_error, "root": root,
                "instance": level, "test_domain": domain,
                "init_template": init_template,
                "instance_source": instance_source, "session": se,
@@ -2161,11 +2279,19 @@ def run_suite(project, args, root, config, config_path):
                "blocked": blocked, "skipped": len(not_run),
                "archived": archived,
                "report": str(report_path.resolve()),
-               "latest": str(latest_path.resolve()), "exit": exit_code}
+               "latest": str(report_path.resolve()),
+               "saved": saved_report is not None,
+               "exit": exit_code}
+    if saved_report is not None:
+        summary["saved_report"] = str(saved_report.resolve())
+    if saved_error:
+        summary["saved_error"] = saved_error
     if args.record:
         summary["mode"] = "record"
         summary["recorded"] = len(actuals)
         summary["actual"] = str(actual_path.resolve())
+        if saved_actual is not None:
+            summary["saved_actual"] = str(saved_actual.resolve())
     emit(summary)
     if args.record:
         print("at-run: %s —— 录制 %d 例 actual（%d 例未录到）→ %s；"
@@ -2183,6 +2309,12 @@ def run_suite(project, args, root, config, config_path):
                  blocked, status_mark("blocked"),
                  not_run_text, rel(report_path, project)),
               file=sys.stderr)
+    if saved_report is not None:
+        print("at-run: 已保存历史快照 %s" % rel(saved_report, project),
+              file=sys.stderr)
+    if failed and not save_report:
+        print("at-run: 本次是临时 last 报告，下一次默认 run 会覆盖；"
+              "要留证据请用 --save 重跑", file=sys.stderr)
     return exit_code
 
 
@@ -2194,9 +2326,12 @@ def main(argv=None):
                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true",
                     help="只校验用例（字段/命名/四节/期望声明一致性），不执行")
+    ap.add_argument("--save", action="store_true",
+                    help="另存一份 <root>/report/<ts>/ 历史快照；缺省只写 "
+                         "<root>/report/last（下一次 run 覆盖）")
     ap.add_argument("--record", action="store_true",
-                    help="跑全套并另写 <root>/report/<ts>/actual.json（供 "
-                         "at-baseline 建基线；本模式不比较期望）")
+                    help="录制 actual（供 at-baseline 建基线；本模式不比较期望，"
+                         "并自动保存历史快照）")
     ap.add_argument("paths", nargs="*", metavar="PATH",
                     help="--check 要检查的用例文件或目录（缺省 <dir>/<root>/cases）")
     ap.add_argument("--dir", default=".", metavar="DIR",
@@ -2233,10 +2368,10 @@ def main(argv=None):
         emit({"ok": False, "error": "--timeout 必须大于 0"})
         return EXIT_USAGE
     if args.check and (args.only or args.stop_on_fail or args.reset
-                       or args.record or args.no_gc):
+                       or args.record or args.no_gc or args.save):
         emit({"ok": False,
               "error": "--check 不接受 --only / --stop-on-fail / --reset / "
-                       "--record / --no-gc"})
+                       "--record / --no-gc / --save"})
         return EXIT_USAGE
     if not args.check and args.paths:
         emit({"ok": False,

@@ -45,7 +45,14 @@ python atest/run.py
 
 ```powershell
 python ../walnut/bin/at-report/at-report.py --dir .
-# 打开 atest/report/latest.md
+# 打开 atest/report/last/report.md
+```
+
+也可以直接在浏览器里浏览报告列表、用例与截图：
+
+```powershell
+python atest/view.py --open
+# http://127.0.0.1:7710/
 ```
 
 ## 只跑几条
@@ -75,10 +82,11 @@ python atest/run.py --reset              # 整批跑之前先执行 atest/cleanu
 
 | 内容 | 位置 |
 |---|---|
-| 机器可读报告 | `atest/report/<时间戳>/report.json`、`atest/report/latest.json` |
-| 人读报告 | `atest/report/<时间戳>/report.md`、`atest/report/latest.md` |
-| 录制数据（`--record`） | `atest/report/<时间戳>/actual.json`（喂给 `at-baseline` 建基线） |
-| 每例证据 | `atest/report/<时间戳>/cases/<CASE-ID>/`（stdout、stderr、diff、对象快照） |
+| 当前机器可读报告 | `atest/report/last/report.json` |
+| 当前人读报告 | `atest/report/last/report.md` |
+| 录制数据（`--record`） | `atest/report/last/actual.json`（同时自动保存 `<时间戳>/actual.json`，喂给 `at-baseline`） |
+| 当前每例证据 | `atest/report/last/cases/<CASE-ID>/`（stdout、stderr、diff、对象快照） |
+| 保存的历史报告 | `atest/report/<时间戳>/`（`--save` / `--record`） |
 
 ## 环境依赖
 
@@ -103,6 +111,7 @@ python atest/run.py --check      # 0 错 = 用例格式没问题
 ```text
 atest/
 |-- run.py              总入口（本文件所在目录）
+|-- view.py             报告浏览器入口（python atest/view.py）
 |-- README.md           本文件
 |-- init/               夹具片段（app init 语法，ATESET-15「目录即 suite」）
 |   |-- common.init     各 suite 共用：@DIR atest-lab …
@@ -113,6 +122,8 @@ atest/
 |-- baseline/<CASE-ID>.json 基线：审核者签过的期望值（可移植，不分实例）
 |-- expect/<CASE-ID>.json   手写期望（expected: file 时用）
 `-- report/             报告与证据（不进 git）
+    |-- last/           当前报告（下一次默认 run 覆盖）
+    `-- <时间戳>/        --save/--record 的保存快照
 ```
 
 - **suite 名 = `cases/` 下的目录名**（本仓库：`cmd_o` / `regapi` / `jsbin`），
@@ -140,7 +151,7 @@ atest/
 改别的 suite 的夹具不会让这些基线变 stale。
 
 **红灯看不懂**
-打开 `atest/report/<时间戳>/<CASE-ID>/summary.txt`：里面有一句话结论、diff 前三处、复现命令。
+打开 `atest/report/last/cases/<CASE-ID>/summary.txt`（或保存报告的同路径）：里面有一句话结论、diff 前三处、复现命令。
 
 **手工跑 `scripts/*.py` 报 import 错误**
 脚本要在 `at-run` 里跑（它注入 `PYTHONPATH` 与 `AT_*` 环境变量）。要手工调试，用

@@ -72,9 +72,15 @@ python bin/at-run/at-run.py --check bin/at-init-cases/tmpl/CASE-001.md
 python bin/at-run/at-run.py --check atest/cases/
 
 # 全量跑（级别 / 测试域 / 端点都按 atest.json 与 .at/instances.json 解析）
+# 缺省写 <root>/report/last/，下一次默认 run 覆盖
 python bin/at-run/at-run.py
 
-# 录制：跑全套并另写 <ts>/actual.json（不比较期望；喂给 bin/at-baseline 建基线）
+# 另存一份 <ts>/ 历史快照
+python bin/at-run/at-run.py --save
+python bin/at-run/at-run.py --save --only CASE-101
+
+# 录制：跑全套并写 last/actual.json（不比较期望；喂给 bin/at-baseline 建基线）
+# --record 自动保存历史快照，等价于 --record --save
 python bin/at-run/at-run.py --record
 python bin/at-run/at-run.py --record --only CASE-101,CASE-102
 
@@ -90,14 +96,15 @@ python bin/at-run/at-run.py --dir D:/work/myproj --instance L2 --domain mytest
 python bin/at-run/at-run.py --creds .at/temp-creds.json
 python bin/at-run/at-run.py --root spec --check
 
-# 本次跑完不归档旧报告（排查报告目录时用）
+# 本次跑完不归档已保存报告（排查报告目录时用）
 python bin/at-run/at-run.py --no-gc
 ```
 
 | 参数 | 说明 |
 |------|------|
 | `--check` | 只校验，不执行；可用位置参数指定文件或目录（缺省 `<dir>/<root>/cases`） |
-| `--record` | 跑全套并另写 `<root>/report/<ts>/actual.json`；只验脚本契约，**不比较期望** |
+| `--save` | 另存一份 `<root>/report/<ts>/` 历史快照；缺省只写 `last/`，下一次覆盖 |
+| `--record` | 写 `<root>/report/last/actual.json`；只验脚本契约，**不比较期望**；自动保存历史快照 |
 | `--dir DIR` | 项目目录（默认当前目录） |
 | `--root NAME` | 集成测试根目录；缺省读 `atest.json` 的 `root`，再缺省 `atest` |
 | `--instance L1\|L2` | 实例级别；缺省读 `atest.json` 的 `instance` |
@@ -109,7 +116,7 @@ python bin/at-run/at-run.py --no-gc
 | `--stop-on-fail` | 第一个红灯即停；**blocked 不算红** |
 | `--reset` | 整批执行前先跑 `<root>/cleanup.py`；失败则全批记 **blocked**（不算红） |
 | `--timeout SEC` | 单例脚本 / 清理脚本超时（默认 120 秒） |
-| `--no-gc` | 跑完不自动调用 `at-gc` 归档旧报告（缺省会自动归档，见「报告」） |
+| `--no-gc` | 跑完不自动调用 `at-gc` 归档已保存报告（缺省会自动归档，见「报告」） |
 
 > `--dir` / `--root` / `--domain` / `--instances` / `--session-dir` / `--timeout`
 > 是实现层参数（任务书只列了 `--only` / `--stop-on-fail` / `--instance`，
@@ -127,24 +134,30 @@ stdout 是**单行 JSON**（提示与逐例进度进 stderr）：
  "init_template":"atest/atest.init","instance_source":"atest.json",
  "session":"L1-demo-00","session_created":false,"reset":true,"cleanup":"ok",
  "total":1,"passed":1,"failed":0,"blocked":0,"skipped":0,"archived":0,
- "report":".../atest/report/20261113T113351/report.json",
- "latest":".../atest/report/latest.json","exit":0}
+ "report":".../atest/report/last/report.json",
+ "latest":".../atest/report/last/report.json","saved":false,"exit":0}
 ```
 
 `skipped` = `--stop-on-fail` 提前结束时未执行的用例数（它们**不进报告**，但一定
 出现在这个字段与 stderr 摘要里，不静默）。
 
-`archived` = 本次跑完 `at-gc` 归档的旧报告数（`0` = 没触发/没归档）：
+`saved` = 本次是否另存了 `<ts>/` 快照；成功时另有 `saved_report` 绝对路径，
+`--record` 还可能有 `saved_actual`。保存失败时 `saved:false` + `saved_error`，
+退出码 `2`，但测试计数保留。
+
+`archived` = 本次跑完 `at-gc` 归档的**已保存**报告数（`0` = 没触发/没归档；
+`last` 永不归档）：
 报告写完后自动调用 `at-gc`，保留最近 `atest.json` 的 `report_keep` 次（缺省 3）；
-本次报告刚写完（5 分钟内），一定被跳过，不会删掉；`at-gc` 失败只在 stderr
+本次保存报告刚写完（5 分钟内），一定被跳过，不会删掉；`at-gc` 失败只在 stderr
 警告、**不改变本次退出码**；`--no-gc` 关闭。
 
 `--record` 另写一份 actual（同一次执行的产物；`_meta` 是录制元信息，其余键 =
-CASE-ID → 脚本 actual）：
+CASE-ID → 脚本 actual）；`--record` 自动保存历史快照，副本里的 `_meta.report`
+会改写成 `<ts>/report.json`：
 
 ```json
 {"_meta":{"schema":"atest-actual/1","timestamp":"2026-11-13T15:09:08+08:00",
-          "instance":"L1","root":"atest","report":"atest/report/<ts>/report.json",
+          "instance":"L1","root":"atest","report":"atest/report/last/report.json",
           "recorded":4,"unrecorded":[]},
  "CASE-101":{"nm":"case101-dir","race":"DIR","pid":"…"}}
 ```
@@ -455,7 +468,7 @@ emit({"status": st, "ctype": hdrs.get("Content-Type", "")})
   显式写了 matcher 的键以 matcher 为准；
 - 失败时报告带 `diff: [{path, expected, actual}]`（`actual: null` 表示缺键）；
   matcher 失败时 `expected` 里是**代入后**的值（如 `{"$range": [t0, t1]}` 的毫秒数）；
-- 每例证据目录 `<root>/report/<timestamp>/cases/<CASE-ID>/`：
+- 每例证据目录 `<root>/report/last/cases/<CASE-ID>/`：
   - `summary.txt`：一句话结论 + diff 前三处 + 复现命令 + L1 日志不可用声明 +
     脚本 `note()` 记录（**每例都有**，失败时先看它）；
   - `objects/`：脚本 `snap()` 抓的对象 JSON（按路径命名）；
@@ -506,13 +519,12 @@ emit({"status": st, "ctype": hdrs.get("Content-Type", "")})
 ## 报告
 
 ```text
-<root>/report/<timestamp>/report.json   # 本次报告（JSON 是唯一源）
-<root>/report/<timestamp>/report.md     # at-report 生成的人读视图
-<root>/report/<timestamp>/actual.json   # 仅 --record：{CASE-ID: actual} + _meta
-<root>/report/<timestamp>/cases/<CASE-ID>/  # 每例证据目录
-<root>/report/latest.json               # 同内容完整副本（覆盖写，不是指针）
-<root>/report/latest.md                 # at-report 刷新的最近视图
-<root>/report/archive/<timestamp>.zip   # 旧报告（at-gc 归档；保留最近 report_keep 次）
+<root>/report/last/report.json          # 当前报告（JSON 是唯一源；每次默认 run 覆盖）
+<root>/report/last/report.md            # at-report 生成的人读视图
+<root>/report/last/actual.json          # 仅 --record：{CASE-ID: actual} + _meta
+<root>/report/last/cases/<CASE-ID>/     # 每例证据目录
+<root>/report/<timestamp>/              # 仅 --save/--record：自包含历史快照
+<root>/report/archive/<timestamp>.zip   # 已保存报告被 at-gc 归档
 ```
 
 ```json
@@ -520,11 +532,11 @@ emit({"status": st, "ctype": hdrs.get("Content-Type", "")})
  "instance":"L1","instance_source":"atest.json","reset":true,"cleanup":"ok",
  "total":2,"passed":1,"failed":1,"blocked":0,
  "cases":[{"caseID":"CASE-101","status":"passed","duration_ms":391,
-           "evidence_dir":"atest/report/20261113T172335/cases/CASE-101","diff":[],
+           "evidence_dir":"atest/report/last/cases/CASE-101","diff":[],
            "evidence":["clock.txt","cmd.txt","env.txt","objects/…",
                        "result.json","stderr.txt","stdout.txt","summary.txt"]},
           {"caseID":"CASE-104","status":"failed","duration_ms":855,
-           "evidence_dir":"atest/report/20261113T172335/cases/CASE-104",
+           "evidence_dir":"atest/report/last/cases/CASE-104",
            "diff":[{"path":"items[1].nm","expected":"atest-b","actual":"atest-c"}],
            "evidence":["clock.txt","cmd.txt","env.txt","note.txt","objects/…",
                        "result.json","stderr.txt","stdout.txt","summary.txt"]}]}
@@ -537,14 +549,16 @@ emit({"status": st, "ctype": hdrs.get("Content-Type", "")})
 - `evidence` 是相对 `evidence_dir` 的文件清单（正斜杠、排序稳定），指向真实文件；
 - `status` 只有 `passed` / `failed` / `blocked`。
 - **报告内路径一律相对项目根 + `/`**：`evidence_dir` 形如
-  `atest/report/<ts>/cases/CASE-101`，`instance_source` 为 `cli`（`--instance`
+  `atest/report/last/cases/CASE-101`，`instance_source` 为 `cli`（`--instance`
   生效）或相对路径 `atest.json`——报告是可搬运的产物，不该出现盘符与反斜杠。
 - **stdout 摘要的 `report` / `latest` / `actual` 是绝对路径**（给人复制粘贴），
-  与报告内的相对路径**有意不同**；别把它当 bug。`<root>/report/` 已在项目
-  `.gitignore` 里（`at-init-cases` 追加），报告不进库。
-- 写完后自动调用 `bin/at-gc` 归档旧报告：保留最近 `report_keep` 次（缺省 3），
-  更早的压成 `archive/<timestamp>.zip`（校验通过才删原件）。本次报告与
-  `latest.*` 永不归档；`--no-gc` 关闭；归档失败只在 stderr 警告，退出码不变。
+  与报告内的相对路径**有意不同**；`latest` 只是 `last` 的兼容别名，不是文件。
+  `<root>/report/` 已在项目 `.gitignore` 里（`at-init-cases` 追加），报告不进库。
+- `--save` / `--record` 把 `last/` 复制成 `<ts>/`，并把副本里的 `evidence_dir`、
+  `actual`、`_meta.report` 改写成 `<ts>/…`，保存报告自包含。
+- 写完后自动调用 `bin/at-gc` 归档**已保存**报告：保留最近 `report_keep` 次
+  （缺省 3），更早的压成 `archive/<timestamp>.zip`（校验通过才删原件）。
+  `last/` 永不归档；`--no-gc` 关闭；归档失败只在 stderr 警告，退出码不变。
 
 ## `--check` 的错误码
 

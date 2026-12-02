@@ -45,7 +45,20 @@ python atest/run.py
 
 ```powershell
 python ../walnut/bin/at-report/at-report.py --dir .
-# 打开 atest/report/latest.md
+# 打开 atest/report/last/report.md
+```
+
+需要留历史时加 `--save`：
+
+```powershell
+python atest/run.py --save
+```
+
+也可以直接在浏览器里浏览当前/历史报告、用例与截图：
+
+```powershell
+python atest/view.py --open
+# http://127.0.0.1:7710/（当前报告是 /r/last）
 ```
 
 ## 只跑几条
@@ -75,10 +88,11 @@ python atest/run.py --reset              # 整批跑之前先执行 atest/cleanu
 
 | 内容 | 位置 |
 |---|---|
-| 机器可读报告 | `atest/report/<时间戳>.json`、`atest/report/latest.json` |
-| 人读报告 | `atest/report/<时间戳>.md`、`atest/report/latest.md` |
-| 每例证据 | `atest/report/<时间戳>/<CASE-ID>/`（stdout、stderr、diff、对象快照） |
-| 旧报告归档 | `atest/report/archive/<时间戳>.zip`（保留最近 `report_keep` 次，默认 3；`at-run` 跑完自动归档） |
+| 当前机器可读报告 | `atest/report/last/report.json` |
+| 当前人读报告 | `atest/report/last/report.md` |
+| 当前每例证据 | `atest/report/last/cases/<CASE-ID>/`（stdout、stderr、diff、对象快照） |
+| 保存的历史报告 | `atest/report/<时间戳>/`（`--save` / `--record`） |
+| 旧报告归档 | `atest/report/archive/<时间戳>.zip`（保留最近 `report_keep` 次已保存报告，默认 3；`at-run` 跑完自动归档） |
 
 ## 环境依赖
 
@@ -103,6 +117,7 @@ python atest/run.py --check      # 0 错 = 用例格式没问题
 ```text
 atest/
 |-- run.py              总入口（本文件所在目录）
+|-- view.py             报告浏览器入口（python atest/view.py）
 |-- README.md           本文件
 |-- atest.init          静态夹具：测试前"世界该长什么样"（由 app init 执行）
 |-- vars.json           夹具变量（可选；不要放密码）
@@ -111,6 +126,8 @@ atest/
 |-- baseline/<CASE-ID>.json 基线：审核者签过的期望值（可移植，不分实例）
 |-- expect/<CASE-ID>.json   手写期望（expected: file 时用）
 `-- report/             报告与证据（不进 git）
+    |-- last/           当前报告（下一次默认 run 覆盖）
+    `-- <时间戳>/        --save/--record 的保存快照
 ```
 
 ## 常见问题
@@ -132,7 +149,7 @@ atest/
 用例 md 或 `atest.init` 改了，基线需要重新审核（不是"随便刷一下"，要人看这个值还对不对）。
 
 **红灯看不懂**
-打开 `atest/report/<时间戳>/<CASE-ID>/summary.txt`：里面有一句话结论、diff 前三处、复现命令。
+打开 `atest/report/last/cases/<CASE-ID>/summary.txt`（或保存报告的同路径）：里面有一句话结论、diff 前三处、复现命令。
 
 **手工跑 `scripts/*.py` 报 import 错误**
 脚本要在 `at-run` 里跑（它注入 `PYTHONPATH` 与 `AT_*` 环境变量）。要手工调试，用

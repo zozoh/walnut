@@ -3,17 +3,19 @@
 """
 at-report — ATEST 报告视图（JSON → Markdown）
 
-读最近一次（或指定）JSON 报告，生成内容相同的 Markdown：
+读当前 last 报告（或指定 <ts> 历史报告），生成内容相同的 Markdown：
 
-    新布局（ATESET-16 起，一次执行一个目录）:
-        <root>/report/<ts>/report.md    本次报告的人读视图
-        <root>/report/latest.md         同内容（覆盖写，供人"只看一眼"）
+    当前报告（last）:
+        <root>/report/last/report.md     当前报告的人读视图
+
+    保存的历史报告:
+        <root>/report/<ts>/report.md     该次报告的人读视图
 
     旧布局（历史报告，仍是扁平文件）:
-        <root>/report/<ts>.md           旧报告的人读视图仍在顶层生成
-        <root>/report/latest.md         同内容（覆盖写）
+        <root>/report/<ts>.md            旧报告的人读视图仍在顶层生成
 
-参数接受 latest（缺省）/ <ts> 目录 / <ts>/report.json / <ts>.json（含旧版扁平）。
+参数接受 latest/last（缺省，均指向 last/report.json）/ <ts> 目录 /
+<ts>/report.json / <ts>.json（含旧版扁平）。旧 latest.json 不再读取。
 报告结构（ATESET-07 定稿，改动先改任务书）：
 
     # ATEST 报告 · <timestamp>
@@ -21,15 +23,15 @@ at-report — ATEST 报告视图（JSON → Markdown）
     - 时间 / 几绿几红几 blocked / 耗时 / 退出码
     ## 用例        表格一行一例（CASE-ID / 状态 / 耗时 / 摘要）
     ## 红灯        仅在有 failed 时出现；每例 diff、证据相对路径、复现命令
-    ## 趋势        只与**上一份**比：新红 / 修好 / 仍红（另列新增、消失）
+    ## 趋势        只与**上一份**保存报告比：新红 / 修好 / 仍红（另列新增、消失）
     ## 建议        固定留空，人/智能体补充；工具不写
 
 纯读：只读 JSON 报告与证据里的 summary.txt，**不执行用例、不连实例**。
 证据与报告路径一律相对项目根（报告可整体挪走而不失效）。
 
 报告 JSON 由 at-run 产出（schema = "atest-report/2"；v1 无 schema 也接受）。
-"上一份" = 同一 `<root>/report/` 下按时间戳排序紧邻的前一份（新旧两种
-盘上形态都认，排除 latest.json）。
+"上一份" = 同一 `<root>/report/` 下按时间戳排序紧邻的前一份保存报告
+（新旧两种盘上形态都认，排除 last 与旧 latest.json）。
 
 退出码（沿用 bin 工具语义）:
     0  生成成功且报告无红（blocked 不算红）
@@ -53,8 +55,8 @@ EXIT_ENV = 2
 CONFIG_NAME = "atest.json"
 ROOT_DEFAULT = "atest"
 REPORT_DIR_NAME = "report"
+LAST_NAME = "last"
 LATEST_JSON = "latest.json"
-LATEST_MD = "latest.md"
 
 REPORT_SCHEMA = "atest-report/2"
 ROOT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
@@ -67,14 +69,15 @@ DESCRIPTION = "at-report — 把 ATEST JSON 报告渲染成人读的 Markdown"
 EPILOG = """示例:
   python bin/at-report/at-report.py
   python bin/at-report/at-report.py latest
+  python bin/at-report/at-report.py last
   python bin/at-report/at-report.py 20261113T171822
   python bin/at-report/at-report.py atest/report/20261113T171822
   python bin/at-report/at-report.py atest/report/20261113T145425.json   # 旧版扁平
   python bin/at-report/at-report.py --dir D:/work/myproj --root spec
 
 输出:
-  新布局 <root>/report/<ts>/report.md；旧版扁平 <root>/report/<ts>.md；
-  两种形态都同步覆盖 <root>/report/latest.md。
+  last → <root>/report/last/report.md；保存报告 <root>/report/<ts>/report.md；
+  旧版扁平 <root>/report/<ts>.md。不再生成 latest.md。
 """
 
 
@@ -182,16 +185,16 @@ def is_under(path, directory):
 
 
 def resolve_report(project, root, arg):
-    """报告路径：latest（缺省）/ <ts> 目录 / <ts>/report.json / <ts>.json。
+    """报告路径：latest/last（缺省）/ <ts> 目录 / <ts>/report.json / <ts>.json。
 
-    相对路径先按项目根、再按 <root>/report/ 解析；新旧两种盘上形态都接受：
-    新形态从目录里取 report.json，旧形态直接是 <ts>.json 文件。
+    latest 与 last 都指向 <root>/report/last/report.json；旧 latest.json 不再读取。
+    相对路径先按项目根、再按 <root>/report/ 解析；新旧两种盘上形态都接受。
     """
     report_dir = Path(project) / root / REPORT_DIR_NAME
-    if arg is None or arg == "" or arg == "latest":
-        path = report_dir / LATEST_JSON
+    if arg is None or arg == "" or arg in ("latest", LAST_NAME):
+        path = report_dir / LAST_NAME / "report.json"
         if not path.is_file():
-            raise EnvError("找不到最近的报告 %s：先跑 bin/at-run/at-run.py"
+            raise EnvError("找不到当前报告 %s：先跑 bin/at-run/at-run.py"
                            "（或用位置参数指定一份 JSON 报告）" % path)
         return path
     given = Path(arg).expanduser()
@@ -216,7 +219,7 @@ def resolve_report(project, root, arg):
                 return candidate
         except OSError:
             continue
-    raise EnvError("报告不存在：%s（可用 latest / <ts> / <ts>.json / "
+    raise EnvError("报告不存在：%s（可用 latest / last / <ts> / <ts>.json / "
                    "<ts>/report.json）" % "；".join(tried))
 
 
@@ -293,7 +296,7 @@ def scan_runs(directory):
         return runs
     for entry in entries:
         name = entry.name
-        if name in IGNORED_REPORTS:
+        if name in IGNORED_REPORTS or name == LAST_NAME:
             continue
         try:
             if entry.is_dir():
@@ -310,34 +313,17 @@ def scan_runs(directory):
 def locate_run(report_dir, source, report):
     """确定 (运行 ID, Markdown 落点)。
 
+    - 源是 last/report.json → ("last", last/report.md)；
     - 源是 <ts>/report.json → 同目录 report.md；
-    - 源是 <ts>.json（含旧版扁平）→ 顶层 <ts>.md；
-    - 源是 latest.json → 与 report/ 下的运行逐字节比对，找到它复制自哪一次，
-      按该次形态落点；找不到（latest 被改过）就按 timestamp 推顶层落点。
+    - 源是 <ts>.json（含旧版扁平）→ 顶层 <ts>.md。
     """
     source = Path(source)
+    if source.name == "report.json" and source.parent.name == LAST_NAME:
+        return LAST_NAME, source.parent / "report.md"
     if source.name == "report.json" and RUN_ID_RE.match(source.parent.name):
         return source.parent.name, source.parent / "report.md"
     if source.suffix == ".json" and RUN_ID_RE.match(source.stem):
         return source.stem, Path(report_dir) / (source.stem + ".md")
-    if source.name == LATEST_JSON and is_under(source, report_dir):
-        try:
-            raw = source.read_bytes()
-        except OSError:
-            raw = None
-        if raw is not None:
-            runs = scan_runs(report_dir)
-            for run_id in sorted(runs, reverse=True):
-                try:
-                    if runs[run_id].read_bytes() != raw:
-                        continue
-                except OSError:
-                    continue
-                path = runs[run_id]
-                if path.name == "report.json" \
-                        and RUN_ID_RE.match(path.parent.name):
-                    return run_id, path.parent / "report.md"
-                return run_id, Path(report_dir) / (run_id + ".md")
     run_id = run_id_of(source, report)
     return run_id, Path(report_dir) / (run_id + ".md")
 
@@ -482,7 +468,15 @@ def fmt_ids(ids):
 
 def compute_trend(source, run_id, report, report_dir):
     """与同一 report/ 的上一份比：新红 / 修好 / 仍红 / 新增 / 消失。"""
-    previous_id, previous, previous_err = find_previous(source, run_id,
+    # last 的 run_id 不是时间戳；用报告 timestamp 作为比较基准，
+    # 否则 --save 出来的同一份快照会被当成“上一份”，趋势永远对比自己。
+    compare_id = run_id
+    if run_id == LAST_NAME:
+        try:
+            compare_id = run_id_of(source, report)
+        except EnvError:
+            compare_id = run_id
+    previous_id, previous, previous_err = find_previous(source, compare_id,
                                                         report_dir)
     trend = {"previous": None, "error": previous_err,
              "new_red": [], "fixed": [], "still_red": [],
@@ -514,7 +508,8 @@ def render(report, project, root, config, run_id, trend):
     timestamp = report.get("timestamp") or run_id
 
     lines = []
-    lines.append("# ATEST 报告 · %s" % run_id)
+    head_id = report.get("timestamp") if run_id == LAST_NAME else run_id
+    lines.append("# ATEST 报告 · %s" % head_id)
     lines.append("")
     lines.append("- 实例：%s（来源 %s）　测试域：%s　根目录：%s"
                  % (report.get("instance") or "?",
@@ -622,7 +617,7 @@ def main(argv=None):
     ap = _Parser(prog="at-report", description=DESCRIPTION, epilog=EPILOG,
                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("report", nargs="?", default="latest", metavar="REPORT",
-                    help="JSON 报告路径，或 latest（缺省：<root>/report/latest.json）")
+                    help="JSON 报告路径，或 latest/last（缺省：<root>/report/last/report.json）")
     ap.add_argument("--dir", default=".", metavar="DIR",
                     help="项目目录（默认当前目录）")
     ap.add_argument("--root", metavar="NAME",
@@ -647,10 +642,10 @@ def main(argv=None):
         run_id, md_path = locate_run(report_dir, source, report)
         trend = compute_trend(source, run_id, report, report_dir)
         text = render(report, project, root, config, run_id, trend)
+        display_id = (report.get("timestamp")
+                      if run_id == LAST_NAME else run_id)
 
-        latest_md = report_dir / LATEST_MD
         write_text(md_path, text)
-        write_text(latest_md, text)
 
         passed, failed, blocked = counts(report)
         exit_code = EXIT_OK if failed == 0 else EXIT_USAGE
@@ -668,13 +663,13 @@ def main(argv=None):
                 print("at-report: 趋势 —— 无上一份报告可比（首份）")
         else:
             print("at-report: 趋势 %s → %s —— 新红 %d / 修好 %d / 仍红 %d"
-                  % (previous, run_id, len(trend["new_red"]),
+                  % (previous, display_id, len(trend["new_red"]),
                      len(trend["fixed"]), len(trend["still_red"])))
         emit({"ok": failed == 0,
               "source": rel(project, source),
               "report": rel(project, md_path),
-              "latest": rel(project, latest_md),
-              "timestamp": run_id,
+              "latest": rel(project, md_path),
+              "timestamp": display_id,
               "total": len(report["cases"]),
               "passed": passed, "failed": failed, "blocked": blocked,
               "trend": trend_out,

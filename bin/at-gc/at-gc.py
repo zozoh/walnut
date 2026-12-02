@@ -12,7 +12,8 @@ at-gc — ATEST 报告归档（ATESET-14）
     <ts>/cases/<CASE-ID>/…       <ts>/<CASE-ID>/…        （证据目录）
 
 判定顺序：先看 `<ts>/report.json`，没有再退回 `<ts>.json`。
-按时间戳排序，**最新 N 个原样保留**（N = --keep > atest.json 的
+**`last/` 是当前报告，永不归档、也不计入 report_keep**；其余保存报告按时间戳
+排序，**最新 N 个原样保留**（N = --keep > atest.json 的
 `report_keep` > 3）；更早的每个 T 打成一个 `<root>/report/archive/T.zip`，
 **zip 逐成员校验与原件一致后才删原件**（先压缩、后删除）。
 
@@ -21,7 +22,7 @@ at-gc — ATEST 报告归档（ATESET-14）
 `<ts>.json → report.json`、`<ts>.md → report.md`、
 `<ts>.actual.json → actual.json`、`<ts>/<CASE-ID>/ → cases/<CASE-ID>/` 改名。
 
-- `latest.json` / `latest.md` 永不归档；
+- `last/`、`latest.json` / `latest.md` 永不归档；
 - 正在写的报告跳过：主报告 json 缺失（新形态 `report.json` / 旧形态
   `<ts>.json`）或 5 分钟内有改动；
 - 幂等：成功归档后原件已删，重复运行没有可归档对象；若在"校验通过、
@@ -61,6 +62,7 @@ EXIT_ENV = 2
 CONFIG_NAME = "atest.json"
 ROOT_DEFAULT = "atest"
 REPORT_DIR_NAME = "report"
+LAST_NAME = "last"
 ARCHIVE_DIR_NAME = "archive"
 LATEST_JSON = "latest.json"
 LATEST_MD = "latest.md"
@@ -137,17 +139,18 @@ class _Args(argparse.Namespace):
 
 
 DESCRIPTION = """\
-ATEST 报告归档：只保留最近 N 次报告，更早的压成 report/archive/<T>.zip
-（校验通过才删原件）；archive/ 里 mtime 早于 --archive-days（缺省 30）天的
-zip 一并删除。新（<T>/report.json）旧（<T>.json）两种形态都认。
+ATEST 报告归档：只保留最近 N 次**已保存**报告，更早的压成 report/archive/<T>.zip
+（校验通过才删原件）；last/ 永不归档；archive/ 里 mtime 早于 --archive-days
+（缺省 30）天的 zip 一并删除。新（<T>/report.json）旧（<T>.json）两种形态都认。
 退出码 0 好 / 1 用法或 IO 错 / 2 环境不可用。"""
 
 EPILOG = """\
 "一次执行"的两种盘上形态（判定顺序：先看 <T>/report.json，再退回 <T>.json）:
   新  <root>/report/<T>/report.json + report.md + actual.json + cases/<CASE-ID>/…
   旧  <root>/report/<T>.json + <T>.md + <T>.actual.json + <T>/<CASE-ID>/…
-  保留最新 N 个（默认 3）；更早的每个 T 压成 <root>/report/archive/<T>.zip。
-  latest.json / latest.md 永不归档。
+  last/ 是当前报告，永不归档、也不计入保留数。
+  保留最新 N 个保存报告（默认 3）；更早的每个 T 压成 <root>/report/archive/<T>.zip。
+  latest.json / latest.md 是旧版文件，忽略。
 
 zip 内的布局（统一成新一代形态，解出来就是一次执行）:
   report.json / report.md / actual.json / cases/…
@@ -310,14 +313,14 @@ def scan_runs(report_dir: Path) -> tuple[dict[str, Run], list[Path]]:
 
     runs[ts] = {"dir": 目录|None, "files": [顶层文件], "report": 主报告|None,
                 "new": 是否新形态}。
-    latest.json / latest.md 与 archive/ 直接忽略；名字不像时间戳的报告产物进 invalid。
+    latest.json / latest.md / last/ 与 archive/ 直接忽略；名字不像时间戳的报告产物进 invalid。
     """
     dirs: dict[str, Path] = {}
     files: dict[str, list[Path]] = {}
     invalid: list[Path] = []
     for entry in sorted(report_dir.iterdir(), key=lambda p: p.name):
         name = entry.name
-        if name in (LATEST_JSON, LATEST_MD, ARCHIVE_DIR_NAME):
+        if name in (LATEST_JSON, LATEST_MD, ARCHIVE_DIR_NAME, LAST_NAME):
             continue
         if entry.is_dir():
             if RUN_ID_RE.match(name):
