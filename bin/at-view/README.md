@@ -59,6 +59,8 @@ python ../walnut/bin/at-view/at-view.py --dir .
 
 - `?fragment=1` 只返回右栏内容，供桌面分栏做局部刷新；没有 JS 时所有链接
   都是普通整页导航。
+- 当前报告在列表卡片和详情标题里显示 `last · yyyy-MM-dd HH:mm:ss`，并带
+  「当前」标记、默认选中；保存报告只显示时间。`/r/last` 与 `/r/latest` 都指向它。
 - 桌面 ≥960px：左 340px sticky 列表 + 右详情；点列表项用
   `fetch('?fragment=1')` + `history.pushState` 只换右栏，`popstate` 支持后退/前进。
 - 手机 <960px：`/` 只显示列表，`/r/<run>` 只显示详情 + “← 返回列表”；

@@ -276,7 +276,7 @@ def run_http_checks(at_view: Any, base: Path) -> None:
         status, headers, body = client.request("/")
         check(status == 200, status)
         text = body_text(body)
-        for needle in ("当前", "2026-01-02 02:02:02",
+        for needle in ("当前", "last · 2026-01-02 02:02:02",
                        "2026-01-01 01:01:01", "2025-12-31 23:59:59",
                        "20251231T235959", "坏报告", "归档"):
             check(needle in text, "index 缺少 %s" % needle)
@@ -297,7 +297,7 @@ def run_http_checks(at_view: Any, base: Path) -> None:
         check(status == 200, status)
         for needle in ("CASE-002", "items[0].nm", "先看 CASE-002",
                        "01-checked.png", "复现", "当前",
-                       "2026-01-02 02:02:02"):
+                       "last · 2026-01-02 02:02:02"):
             check(needle in text, "last detail 缺少 %s" % needle)
         check('title="last"' in text, "last 详情缺原始 ID title")
         check('title="2026-01-02T02:02:02+08:00"' in text,
@@ -366,7 +366,7 @@ def run_http_checks(at_view: Any, base: Path) -> None:
                        "json-view", "json-branch", "json-empty",
                        "array · 2 项", "json-number\">42", "tags",
                        "ok: false", "badge failed", "boom",
-                       "2026-01-02 02:02:02"):
+                       "last · 2026-01-02 02:02:02"):
             check(needle in text, "last CASE-001 缺少 %s" % needle)
         check('title="last"' in text, "case 页缺原始 ID title")
 

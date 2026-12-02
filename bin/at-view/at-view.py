@@ -262,6 +262,14 @@ def run_display(run: Run) -> str:
     return report_time(run.report, run.run_id)
 
 
+def run_ui_display(run: Run) -> str:
+    """界面用当前报告标签：`last · <时间>`；历史报告只显示时间。"""
+    label = run_display(run)
+    if run.current and label != LAST_NAME:
+        return "last · " + label
+    return label
+
+
 # ---------------------------------------------------------------- at-report 复用
 
 def load_at_report() -> Any:
@@ -879,11 +887,11 @@ def render_sidebar(ctx: Context, runs: list[Run],
         if latest.ok:
             latest_line = "%s %s · %s" % (
                 "当前" if latest.current else "最新",
-                run_display(latest),
+                run_ui_display(latest),
                 render_counts_summary(ctx, latest.report))
         else:
             latest_line = "%s %s · 报告读不出来" % (
-                "当前" if latest.current else "最新", run_display(latest))
+                "当前" if latest.current else "最新", run_ui_display(latest))
     archive = archive_count(ctx)
     cards = "\n".join(render_run_card(ctx, run, latest_id(runs), selected_id,
                                       has_current)
@@ -948,7 +956,7 @@ def render_run_card(ctx: Context, run: Run, latest: str | None,
         shots = ('<span class="shots">🖼 %d</span>' % images) if images else ""
         body = f"""
   <div class="run-card-top">
-    <span class="run-id" title="{h(run.run_id)}">{h(run_display(run))}</span>
+    <span class="run-id" title="{h(run.run_id)}">{h(run_ui_display(run))}</span>
     <span class="badges">{''.join(badges)}</span>
   </div>
   <div class="run-meta">
@@ -959,7 +967,7 @@ def render_run_card(ctx: Context, run: Run, latest: str | None,
     else:
         body = f"""
   <div class="run-card-top">
-    <span class="run-id" title="{h(run.run_id)}">{h(run_display(run))}</span>
+    <span class="run-id" title="{h(run.run_id)}">{h(run_ui_display(run))}</span>
     <span class="badges">{''.join(badges)}</span>
   </div>
   <div class="run-error">{h(truncate(run.error, 160))}</div>
@@ -1062,7 +1070,7 @@ def render_run_detail(ctx: Context, run: Run, runs: list[Run],
                       view: str) -> str:
     is_latest = run.run_id == latest_id(runs)
     has_current = any(item.current for item in runs)
-    display_run = run_display(run)
+    display_run = run_ui_display(run)
     title = ("ATEST · %s" % ctx.project.name
              if view == "index"
              else "%s · ATEST · %s" % (display_run, ctx.project.name))
@@ -1329,7 +1337,7 @@ def render_case_detail(ctx: Context, run: Run, case: dict[str, Any]) -> str:
     case_id = str(case.get("caseID") or "?")
     status = str(case.get("status") or "?")
     duration = ctx.at_report.fmt_duration(case.get("duration_ms", 0))
-    display_run = run_display(run)
+    display_run = run_ui_display(run)
     title = "%s · %s · ATEST · %s" % (case_id, display_run,
                                       ctx.project.name)
     base = case_dir(ctx, run, case)
@@ -1658,7 +1666,7 @@ class AtViewHandler(BaseHTTPRequestHandler):
                 return
             if len(parts) == 2:
                 detail = render_run_detail(ctx, run, runs, "run")
-                title = "%s · ATEST · %s" % (run_display(run),
+                title = "%s · ATEST · %s" % (run_ui_display(run),
                                              ctx.project.name)
                 if fragment:
                     self._send_html(200, detail, head=head)
@@ -1674,7 +1682,7 @@ class AtViewHandler(BaseHTTPRequestHandler):
                     return
                 detail = render_case_detail(ctx, run, case)
                 title = "%s · %s · ATEST" % (parts[3],
-                                             run_display(run))
+                                             run_ui_display(run))
                 if fragment:
                     self._send_html(200, detail, head=head)
                 else:
