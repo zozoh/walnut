@@ -24,15 +24,15 @@ public abstract class Wregion {
     }
 
     public static String intRegion() {
-        return __regex("([0-9]{1,9})");
+        return __regex("([+-]?[0-9]{1,9})");
     }
 
     public static String longRegion() {
-        return __regex("([0-9]{9,})");
+        return __regex("([+-]?[0-9]{9,})");
     }
 
     public static String floatRegion() {
-        return __regex("([0-9]*[.][0-9]+)");
+        return __regex("([+-]?[0-9]*[.][0-9]+)");
     }
 
     public static String dateRegion(String prefix) {

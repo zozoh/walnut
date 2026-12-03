@@ -52,6 +52,30 @@ public class WregionTest {
     }
 
     @Test
+    public void test_int_region_negative() {
+        String regex = Wregion.intRegion();
+
+        assertTrue("[-43]".matches(regex));
+        assertTrue("[-43,]".matches(regex));
+        assertTrue("[,-43]".matches(regex));
+        assertTrue("(-551,-999]".matches(regex));
+        // 正数不受影响
+        assertTrue("[43]".matches(regex));
+        // 日期不能被整数区间吞掉（防止把 - 塞进字符类）
+        assertFalse("[2021-05-13]".matches(regex));
+    }
+
+    @Test
+    public void test_long_region_negative() {
+        String regex = Wregion.longRegion();
+
+        assertTrue("[-2000000000]".matches(regex));
+        assertTrue("[-2000000000,]".matches(regex));
+        assertTrue("[,-2000000000]".matches(regex));
+        assertTrue("(-2000000000,-1000000000]".matches(regex));
+    }
+
+    @Test
     public void test_float_region() {
         String regex = Wregion.floatRegion();
 
@@ -61,6 +85,20 @@ public class WregionTest {
         assertTrue("(7.887)".matches(regex));
         assertFalse("[800)".matches(regex));
         assertFalse("32,77".matches(regex));
+    }
+
+    @Test
+    public void test_float_region_negative() {
+        String regex = Wregion.floatRegion();
+
+        assertTrue("[-.43]".matches(regex));
+        assertTrue("[-8.23,]".matches(regex));
+        assertTrue("[,-.999]".matches(regex));
+        assertTrue("(-5.551,-.999]".matches(regex));
+        // 正数不受影响
+        assertTrue("[.43]".matches(regex));
+        // 日期不能被浮点区间吞掉
+        assertFalse("[2021-05-13]".matches(regex));
     }
 
     @Test

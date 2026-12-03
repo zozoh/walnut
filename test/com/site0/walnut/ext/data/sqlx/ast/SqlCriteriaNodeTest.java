@@ -214,6 +214,65 @@ public class SqlCriteriaNodeTest {
     }
 
     @Test
+    public void test_negative_range() {
+        // 单值：精确等于
+        NutMap q = Wlang.map("a:'[-2000]'");
+        SqlCriteriaNode cri = SqlCriteria.toCriNode(q);
+        assertEquals("a=-2000", cri.toSql(false));
+        assertEquals("a=?", cri.toSql(true));
+
+        List<SqlParam> params = new ArrayList<>(5);
+        cri.joinParams(params);
+        assertEquals(1, params.size());
+        assertEquals("a=-2000", params.get(0).toString());
+
+        // 两侧都有值的闭区间
+        q = Wlang.map("a:'[-3000,-1000]'");
+        cri = SqlCriteria.toCriNode(q);
+        assertEquals("(a>=-3000 AND a<=-1000)", cri.toSql(false));
+        assertEquals("(a>=? AND a<=?)", cri.toSql(true));
+
+        params.clear();
+        cri.joinParams(params);
+        assertEquals(2, params.size());
+        assertEquals("a=-3000", params.get(0).toString());
+        assertEquals("a=-1000", params.get(1).toString());
+
+        // 只有下界
+        q = Wlang.map("a:'[-2000,]'");
+        assertEquals("a>=-2000", SqlCriteria.toCriNode(q).toSql(false));
+
+        // 只有上界
+        q = Wlang.map("a:'[,-2000]'");
+        assertEquals("a<=-2000", SqlCriteria.toCriNode(q).toSql(false));
+
+        // 浮点
+        q = Wlang.map("a:'[-2000.5]'");
+        assertEquals("a=-2000.5", SqlCriteria.toCriNode(q).toSql(false));
+
+        // 长整数（10 位，走 long 分支）
+        q = Wlang.map("a:'[-2000000000]'");
+        assertEquals("a=-2000000000", SqlCriteria.toCriNode(q).toSql(false));
+    }
+
+    @Test
+    public void test_negative_range_guards() {
+        // 普通负数字符串不是区间
+        NutMap q = Wlang.map("a:'-2000'");
+        assertEquals("a='-2000'", SqlCriteria.toCriNode(q).toSql(false));
+
+        // Str[] 前缀仍然强制按字符串处理
+        q = Wlang.map("a:'Str[-2000]'");
+        assertEquals("a='-2000'", SqlCriteria.toCriNode(q).toSql(false));
+
+        // 日期区间不能被符号改造误伤（会先展开为毫秒数）
+        q = Wlang.map("a:'[2021-05-13,]'");
+        String sql = SqlCriteria.toCriNode(q).toSql(false);
+        assertTrue(sql, sql.startsWith("a>="));
+        assertTrue(sql, sql.matches("a>=[0-9]{10,}"));
+    }
+
+    @Test
     public void test_null_eq() {
         List<SqlParam> params = new ArrayList<>(5);
         NutMap q = Wlang.map("a:'AAA',b:null,c:''");
