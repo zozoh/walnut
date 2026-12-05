@@ -21,11 +21,21 @@ cd dev-tools/wn-moon
 moon build --target native
 ```
 
-登录测试域用户（`demo` 域；接口在域内执行，**必须**用 demo 用户，不要用 bunya）：
+直接跑即可（`at-run` 会读 `atest/credentials.json` 自动登录，见下）：
 
 ```powershell
-wn-cli login --usr demo --passwd 123456 --url http://127.0.0.1:8080 --se L1-demo-00
+at-run --url http://127.0.0.1:8080 --se L1-demo-00
 ```
+
+凭据（本机文件，已 gitignore）：`atest/credentials.json`
+
+```json
+{"usr": "demo", "passwd": "123456"}
+```
+
+- 测试域是 `demo`，接口在域内执行，**必须**用 demo 用户（不要用 bunya，否则读不到副作用对象）；
+- 想换用户：`at-run --usr <u> --passwd <p>`，或改这份 JSON；
+- 手工 login 仍然可用，但不是必须：`wn-cli login --usr demo --passwd 123456 --url http://127.0.0.1:8080 --se L1-demo-00`。
 
 跑（在 walnut 仓库根）：
 

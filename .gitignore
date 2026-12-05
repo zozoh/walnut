@@ -78,3 +78,4 @@ bin/test/
 /.wn-instances.json
 __pycache__/
 /.workbuddy/*
+/atest/credentials.json
