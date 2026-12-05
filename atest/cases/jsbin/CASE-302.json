@@ -1,0 +1,45 @@
+{
+  "schema": "atest-case/1",
+  "id": "CASE-302",
+  "title": "参数变化改变落库对象，同一条连跑两次仍幂等",
+  "contracts": ["/api/demo/order/create", "cmd_o @json", "cmd_o @count"],  "fixtures": [
+    { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },
+    { "action": "std.obj.upload", "args": { "local": "atest/init/jsbin.init", "path": "~/.atest/init/jsbin.init" } },
+    { "action": "std.cmd", "args": { "cmd": "app init -conf ~/.atest/init/jsbin.init -script off" } }
+  ],  "steps": [
+    {
+      "name": "第一次 POST",
+      "action": "std.http",
+      "args": { "method": "POST", "path": "/api/demo/order/create", "query": { "amount": "5" } },
+      "assertions": [
+        { "path": "status", "op": "eq", "value": 200 },
+        { "path": "json.data.orderNm", "op": "eq", "value": "order-5.json" },
+        { "path": "json.data.amount", "op": "eq", "value": 5 }
+      ]
+    },
+    {
+      "name": "第二次 POST（幂等）",
+      "action": "std.http",
+      "args": { "method": "POST", "path": "/api/demo/order/create", "query": { "amount": "5" } },
+      "assertions": [
+        { "path": "status", "op": "eq", "value": 200 },
+        { "path": "json.data.orderNm", "op": "eq", "value": "order-5.json" }
+      ]
+    },
+    {
+      "name": "读副作用对象",
+      "action": "std.cmd",
+      "args": { "cmd": "o ~/atest-lab/orders/order-5.json @json -cqn", "parse": "json" },
+      "assertions": [
+        { "path": "json.nm", "op": "eq", "value": "order-5.json" },
+        { "path": "json.amount", "op": "eq", "value": 5 }
+      ]
+    },
+    {
+      "name": "数同名对象",
+      "action": "std.cmd",
+      "args": { "cmd": "o ~/atest-lab/orders @count '{nm:\"order-5.json\"}'", "trim": true },
+      "assertions": [ { "path": "text", "op": "eq", "value": "1" } ]
+    }
+  ]
+}

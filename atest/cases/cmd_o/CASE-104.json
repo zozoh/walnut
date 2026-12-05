@@ -1,0 +1,27 @@
+{
+  "schema": "atest-case/1",
+  "id": "CASE-104",
+  "title": "改元数据后按路径读回新值",
+  "contracts": ["cmd_o @update", "cmd_o @json"],  "fixtures": [
+    { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },
+    { "action": "std.obj.upload", "args": { "local": "atest/init/cmd_o.init", "path": "~/.atest/init/cmd_o.init" } },
+    { "action": "std.cmd", "args": { "cmd": "app init -conf ~/.atest/init/cmd_o.init -script off" } }
+  ],  "steps": [
+    {
+      "name": "改元数据",
+      "action": "std.cmd",
+      "args": { "cmd": "o ~/atest-lab/hello.txt @update '{\"owner\":\"walnut\",\"seq\":7}'" }
+    },
+    {
+      "name": "读回对象",
+      "action": "std.cmd",
+      "args": { "cmd": "o ~/atest-lab/hello.txt @json -cqn", "parse": "json" },
+      "assertions": [
+        { "path": "json.nm", "op": "eq", "value": "hello.txt" },
+        { "path": "json.owner", "op": "eq", "value": "walnut" },
+        { "path": "json.seq", "op": "eq", "value": 7 },
+        { "path": "json.lm", "op": "range", "value": ["$caseT0", "$caseT1"] }
+      ]
+    }
+  ]
+}

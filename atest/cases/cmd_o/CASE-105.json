@@ -1,0 +1,26 @@
+{
+  "schema": "atest-case/1",
+  "id": "CASE-105",
+  "title": "命令通道建子目录、echo 写文件、@read 按路径读回内容",
+  "contracts": ["cmd_o @create", "cmd_echo -n", "cmd_o @read"],  "fixtures": [
+    { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },
+    { "action": "std.obj.upload", "args": { "local": "atest/init/cmd_o.init", "path": "~/.atest/init/cmd_o.init" } },
+    { "action": "std.cmd", "args": { "cmd": "app init -conf ~/.atest/init/cmd_o.init -script off" } }
+  ],  "steps": [
+    { "name": "建子目录", "action": "std.cmd", "args": { "cmd": "o @create -p ~/atest-lab -race DIR -upsert '{\"nm\":\"repro\"}'" } },
+    { "name": "建文件对象", "action": "std.cmd", "args": { "cmd": "o @create -p ~/atest-lab/repro -race FILE -upsert '{\"nm\":\"hello.txt\"}'" } },
+    { "name": "写内容", "action": "std.cmd", "args": { "cmd": "echo -n atest-repro-content > ~/atest-lab/repro/hello.txt" } },
+    {
+      "name": "按路径读回内容",
+      "action": "std.cmd",
+      "args": { "cmd": "o ~/atest-lab/repro/hello.txt @read @json -cqn", "parse": "json" },
+      "assertions": [
+        { "path": "json.nm", "op": "eq", "value": "hello.txt" },
+        { "path": "json.race", "op": "eq", "value": "FILE" },
+        { "path": "json.mime", "op": "eq", "value": "text/plain" },
+        { "path": "json.len", "op": "eq", "value": 19 },
+        { "path": "json.content", "op": "eq", "value": "atest-repro-content" }
+      ]
+    }
+  ]
+}

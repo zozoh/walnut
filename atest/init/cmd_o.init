@@ -5,9 +5,9 @@
 
 @INCLUDE common.init
 
-# 由模板渲染的文本文件：内容随 vars.json 的 who 变化（CASE-104 改它的元数据）
+# 文本文件：who 固定为 walnut（CASE-104 改它的元数据）
 @FILE atest-lab/hello.txt
 %TMPL:
 hello from atest
-who: ${who}
+who: walnut
 %END%

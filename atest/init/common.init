@@ -7,7 +7,7 @@
 # 怎么执行：用例脚本第一行调 `atlib.fixture()` —— 它把整个 init/ 树按原相对
 # 路径上传到 ~/.atest/init/，再执行
 #   app init -conf ~/.atest/init/<suite>.init -script off
-# 变量来自 atest/vars.json（本项目是 {"who": "walnut"}），经 `-vars` 传入；
+# 变量按需用 `-vars` 传入（本项目夹具不依赖变量）；
 # 幂等由 `app init` 保证（非空文件不覆盖），同一模板可重复执行。
 #
 # 写法与 `app init` 完全一致（见 man cmd_app_init）：

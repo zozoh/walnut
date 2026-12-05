@@ -1,0 +1,26 @@
+{
+  "schema": "atest-case/1",
+  "id": "CASE-103",
+  "title": "按元数据条件查询并按名字排序",
+  "contracts": ["cmd_o @create", "cmd_o @query", "cmd_o @json"],  "fixtures": [
+    { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },
+    { "action": "std.obj.upload", "args": { "local": "atest/init/cmd_o.init", "path": "~/.atest/init/cmd_o.init" } },
+    { "action": "std.cmd", "args": { "cmd": "app init -conf ~/.atest/init/cmd_o.init -script off" } }
+  ],  "steps": [
+    { "name": "建命中对象 a", "action": "std.cmd", "args": { "cmd": "o @create -p ~/atest-lab/docs -upsert '{\"nm\":\"c103-a\",\"tag\":\"q103\"}'" } },
+    { "name": "建命中对象 b", "action": "std.cmd", "args": { "cmd": "o @create -p ~/atest-lab/docs -upsert '{\"nm\":\"c103-b\",\"tag\":\"q103\"}'" } },
+    { "name": "建命中对象 c", "action": "std.cmd", "args": { "cmd": "o @create -p ~/atest-lab/docs -upsert '{\"nm\":\"c103-c\",\"tag\":\"q103\"}'" } },
+    { "name": "建干扰对象 x", "action": "std.cmd", "args": { "cmd": "o @create -p ~/atest-lab/docs -upsert '{\"nm\":\"c103-x\",\"tag\":\"other\"}'" } },
+    {
+      "name": "按 tag 查询并排序",
+      "action": "std.cmd",
+      "args": { "cmd": "o ~/atest-lab/docs @query '{\"tag\":\"q103\"}' -sort '{nm:1}' -l @json -cqn", "parse": "json" },
+      "assertions": [
+        { "path": "json", "op": "len", "value": 3 },
+        { "path": "json[0].nm", "op": "eq", "value": "c103-a" },
+        { "path": "json[1].nm", "op": "eq", "value": "c103-b" },
+        { "path": "json[2].nm", "op": "eq", "value": "c103-c" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "schema": "atest-case/1",
+  "id": "CASE-204",
+  "title": "接口写对象后副作用可在对象树里读到",
+  "contracts": ["/api/demo/write", "cmd_o @json"],  "fixtures": [
+    { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },
+    { "action": "std.obj.upload", "args": { "local": "atest/init/regapi.init", "path": "~/.atest/init/regapi.init" } },
+    { "action": "std.cmd", "args": { "cmd": "app init -conf ~/.atest/init/regapi.init -script off" } }
+  ],  "steps": [
+    {
+      "name": "调写对象接口",
+      "action": "std.http",
+      "args": { "method": "GET", "path": "/api/demo/write" },
+      "assertions": [ { "path": "status", "op": "eq", "value": 200 } ]
+    },
+    {
+      "name": "读副作用对象",
+      "action": "std.cmd",
+      "args": { "cmd": "o ~/atest-lab/api-side-effect.txt @json -cqn", "parse": "json" },
+      "assertions": [
+        { "path": "json.nm", "op": "eq", "value": "api-side-effect.txt" },
+        { "path": "json.content", "op": "eq", "value": "from-api" }
+      ]
+    }
+  ]
+}
