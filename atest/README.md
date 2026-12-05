@@ -8,6 +8,10 @@ step 是一个标准动作 + 若干断言。设计见
 > 旧的 md 用例 + Python 脚本 + baseline 已迁移删除，历史在 git（`4bfc7e8bb` 及之前）；
 > 迁移前备份在 `.tmp/atest-backup-20261205-234754/`（不入库）。
 
+> **命令找不到？** `wn-cli` / `at-run` / `at-view` 由 `D:\opt\_bin` 提供。
+> 确认：`$env:PATH -split ';' -contains 'D:\opt\_bin'`；
+> 临时补：`$env:PATH += ';D:\opt\_bin'`；或彻底重开一个终端（PATH 是进程启动时的快照）。
+
 ## 跑
 
 先构建 runner（只需一次）：
