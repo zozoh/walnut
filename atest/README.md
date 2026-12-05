@@ -20,16 +20,13 @@ moon build --target native
 登录测试域用户（`demo` 域；接口在域内执行，**必须**用 demo 用户，不要用 bunya）：
 
 ```powershell
-<wn-moon>/_build/native/debug/build/cmd/wn-cli/wn-cli.exe login `
-  --usr demo --passwd 123456 --url http://127.0.0.1:8080 `
-  --session-dir <会话池> --se L1-demo-00
+wn-cli login --usr demo --passwd 123456 --url http://127.0.0.1:8080 --se L1-demo-00
 ```
 
 跑（在 walnut 仓库根）：
 
 ```powershell
-<wn-moon>/_build/native/debug/build/cmd/at-run/at-run.exe --dir . `
-  --url http://127.0.0.1:8080 --session-dir <会话池> --se L1-demo-00
+at-run --url http://127.0.0.1:8080 --se L1-demo-00
 ```
 
 常用参数：
@@ -118,3 +115,17 @@ UI 动作失败会补 `shot.png`。
 - 本项目**只跑 v3**；`walnut/bin/at-run` 是共享工具，其他项目仍可用，但这里不再调用；
 - 旧版期望里的 baseline 已并入用例的 inline 断言（`$caseT0/$caseT1` 对应原来的
   `{"$range": ["$t0","$t1"]}`）；等 v3 有了 `--record`/基线再考虑恢复独立基线。
+
+## 看报告（浏览器）
+
+```powershell
+at-view --open          # 在项目根：http://127.0.0.1:7710/
+at-view --dir . --port 0
+```
+
+页面内容：用例表（id/标题/契约/状态/耗时）、契约覆盖、红灯逐条 expected/actual；
+点用例 id 进证据页，可看 `case.json`、每步 `result.json`、stdout/stderr、截图。
+
+- 只读、只绑 `127.0.0.1`，不连实例；
+- 报告是 `<root>/report/report.json`（at-run 每次覆盖）；
+- 需要 `--render` 时才有 `report.md`，页面也能下载。
