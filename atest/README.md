@@ -162,3 +162,21 @@ atest/
 - 用例怎么写：`at-init-cases` 模板目录里的 `CASE-001.md` 与 skill 文档；
 - 夹具怎么写：`init/common.init` 与 `init/<suite>.init` 顶部注释（语法与 `app init` 一致）；
 - 计划与规则：见仓库内的 ATESET 文档。
+
+## v3 用例（MoonBit at-run，迁移中）
+
+`cases/<suite>/CASE-*.json` 是 ATEST v3 的用例，与同名 md **并存**：
+Python 版只读 md，MoonBit 版只读 json，互不干扰。迁移进度见 dev-tools Issue #10。
+
+跑 v3（需要在 `dev-tools/wn-moon` 先 `moon build --target native`）：
+
+```powershell
+# 注意：regapi/jsbin 的接口在测试域 demo 下执行，必须用 demo 用户的会话
+<wn-moon>/_build/native/debug/build/cmd/at-run/at-run.exe --dir walnut `
+  --only CASE-101,CASE-102,CASE-201,CASE-301 `
+  --url http://127.0.0.1:8080 --session-dir <会话池> --se L1-demo-00
+```
+
+- 报告写在 `atest/report/v3/`（**不会**覆盖 Python 版的 `report/last/`）；
+- 夹具靠 `std.obj.upload` 把 `init/*.init` 传到 `~/.atest/init/` 再跑 `app init`；
+- 接口/副作用对象属于**测试域用户**，用 bunya 会话跑 regapi/jsbin 会读不到对象（Python 版此时记 blocked）。

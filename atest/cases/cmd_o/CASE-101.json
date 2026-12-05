@@ -1,0 +1,27 @@
+{
+  "schema": "atest-case/1",
+  "id": "CASE-101",
+  "title": "在 atest-lab 下建目录后按路径读回",
+  "contracts": ["cmd_o @create", "cmd_o @json"],
+  "fixtures": [
+    { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },
+    { "action": "std.obj.upload", "args": { "local": "atest/init/cmd_o.init", "path": "~/.atest/init/cmd_o.init" } },
+    { "action": "std.cmd", "args": { "cmd": "app init -conf ~/.atest/init/cmd_o.init -script off" } }
+  ],
+  "steps": [
+    {
+      "name": "建目录",
+      "action": "std.cmd",
+      "args": { "cmd": "o @create -p ~/atest-lab -race DIR -upsert '{\"nm\":\"case101-dir\"}'" }
+    },
+    {
+      "name": "读回对象",
+      "action": "std.cmd",
+      "args": { "cmd": "o ~/atest-lab/case101-dir @json -cqn", "parse": "json" },
+      "assertions": [
+        { "path": "json.nm", "op": "eq", "value": "case101-dir" },
+        { "path": "json.race", "op": "eq", "value": "DIR" }
+      ]
+    }
+  ]
+}

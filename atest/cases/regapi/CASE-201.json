@@ -1,0 +1,24 @@
+{
+  "schema": "atest-case/1",
+  "id": "CASE-201",
+  "title": "普通 JSON 接口返回 200 与约定内容",
+  "contracts": ["/api/demo/ping"],
+  "fixtures": [
+    { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },
+    { "action": "std.obj.upload", "args": { "local": "atest/init/regapi.init", "path": "~/.atest/init/regapi.init" } },
+    { "action": "std.cmd", "args": { "cmd": "app init -conf ~/.atest/init/regapi.init -script off" } }
+  ],
+  "steps": [
+    {
+      "name": "GET /api/demo/ping",
+      "action": "std.http",
+      "args": { "method": "GET", "path": "/api/demo/ping" },
+      "assertions": [
+        { "path": "status", "op": "eq", "value": 200 },
+        { "path": "headers.content-type", "op": "contains", "value": "json" },
+        { "path": "json.ok", "op": "eq", "value": true },
+        { "path": "json.msg", "op": "eq", "value": "pong" }
+      ]
+    }
+  ]
+}

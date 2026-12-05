@@ -1,0 +1,33 @@
+{
+  "schema": "atest-case/1",
+  "id": "CASE-301",
+  "title": "三层联动：HTTP 打接口、接口跑 jsbin、jsbin 用命令落库",
+  "contracts": ["/api/demo/order/create", "cmd_o @json"],
+  "fixtures": [
+    { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },
+    { "action": "std.obj.upload", "args": { "local": "atest/init/jsbin.init", "path": "~/.atest/init/jsbin.init" } },
+    { "action": "std.cmd", "args": { "cmd": "app init -conf ~/.atest/init/jsbin.init -script off" } }
+  ],
+  "steps": [
+    {
+      "name": "POST 建订单",
+      "action": "std.http",
+      "args": { "method": "POST", "path": "/api/demo/order/create", "query": { "amount": "3" } },
+      "assertions": [
+        { "path": "status", "op": "eq", "value": 200 },
+        { "path": "json.ok", "op": "eq", "value": true },
+        { "path": "json.data.orderNm", "op": "eq", "value": "order-3.json" },
+        { "path": "json.data.amount", "op": "eq", "value": 3 }
+      ]
+    },
+    {
+      "name": "读副作用对象",
+      "action": "std.cmd",
+      "args": { "cmd": "o ~/atest-lab/orders/order-3.json @json -cqn", "parse": "json" },
+      "assertions": [
+        { "path": "json.nm", "op": "eq", "value": "order-3.json" },
+        { "path": "json.amount", "op": "eq", "value": 3 }
+      ]
+    }
+  ]
+}
