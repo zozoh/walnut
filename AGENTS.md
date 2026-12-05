@@ -21,7 +21,7 @@
 - 没有 MCP 才 `mvn -o test -Dtest=<类名>`；全量已知有红（Mongo/本地路径），先跑基线，别把既存红当自己改坏；
 - 判绿看**用例计数**，`junit` 的 `exit` 恒为 0；
 - `test/` 下 `Abstract*Test` 必须声明 `abstract`，否则被实例化出一堆 NPE 假红；
-- 集成/验收用例在 `atest/`（`python atest/run.py --only CASE-xxx`）。
+- 集成/验收用例在 `atest/`（`bin\at-run.exe --only WN-AT-xxx`；JSON 用例，见 `atest/README.md`）。
 
 ## 源码布局
 
@@ -31,7 +31,7 @@
 ## 弃用（不要读、不要改）
 
 `thing` 全系列、`600.site-app/`、`cmd_obj`（用 `cmd_o`）、`cmd_crontab`（用 `cron`）、`client/ gradle/ build.py jdbc/`。
-例外：`bin/` 是智能体测试公共工具集（wn-ping / wn-cli / at-*）。
+例外：`bin/` 放 ATEST 的 MoonBit 编译产物（`at-run.exe` / `at-view.exe` / `wn-cli.exe`，来源 `dev-tools/wn-moon`），不再放 Python 工具。
 
 ## 纪律
 

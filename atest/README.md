@@ -8,9 +8,7 @@ step 是一个标准动作 + 若干断言。设计见
 > 旧的 md 用例 + Python 脚本 + baseline 已迁移删除，历史在 git（`4bfc7e8bb` 及之前）；
 > 迁移前备份在 `.tmp/atest-backup-20261205-234754/`（不入库）。
 
-> **命令找不到？** `wn-cli` / `at-run` / `at-view` 由 `D:\opt\_bin` 提供。
-> 确认：`$env:PATH -split ';' -contains 'D:\opt\_bin'`；
-> 临时补：`$env:PATH += ';D:\opt\_bin'`；或彻底重开一个终端（PATH 是进程启动时的快照）。
+> **命令在哪？** 都在本仓库 `bin\`（MoonBit 编译产物）：`bin\at-run.exe`、`bin\at-view.exe`、`bin\wn-cli.exe`。
 
 ## 跑
 
@@ -21,10 +19,10 @@ cd dev-tools/wn-moon
 moon build --target native
 ```
 
-直接跑即可（`at-run` 会读 `atest/credentials.json` 自动登录，见下）：
+直接跑即可（`bin\at-run.exe` 会读 `atest/credentials.json` 自动登录，见下）：
 
 ```powershell
-at-run --url http://127.0.0.1:8080 --se L1-demo-00
+bin\at-run.exe --url http://127.0.0.1:8080 --se L1-demo-00
 ```
 
 凭据（本机文件，已 gitignore）：`atest/credentials.json`
@@ -34,13 +32,13 @@ at-run --url http://127.0.0.1:8080 --se L1-demo-00
 ```
 
 - 测试域是 `demo`，接口在域内执行，**必须**用 demo 用户（不要用 bunya，否则读不到副作用对象）；
-- 想换用户：`at-run --usr <u> --passwd <p>`，或改这份 JSON；
-- 手工 login 仍然可用，但不是必须：`wn-cli login --usr demo --passwd 123456 --url http://127.0.0.1:8080 --se L1-demo-00`。
+- 想换用户：`bin\at-run.exe --usr <u> --passwd <p>`，或改这份 JSON；
+- 手工 login 仍然可用，但不是必须：`bin\wn-cli.exe login --usr demo --passwd 123456 --url http://127.0.0.1:8080 --se L1-demo-00`。
 
 跑（在 walnut 仓库根）：
 
 ```powershell
-at-run --url http://127.0.0.1:8080 --se L1-demo-00
+bin\at-run.exe --url http://127.0.0.1:8080 --se L1-demo-00
 ```
 
 常用参数：
@@ -126,15 +124,15 @@ UI 动作失败会补 `shot.png`。
 
 ## 与 Python 版的关系
 
-- 本项目**只跑 v3**；`walnut/bin/at-run` 是共享工具，其他项目仍可用，但这里不再调用；
+- 本项目**只跑 v3**；工具是 `bin\` 下的 MoonBit 编译产物，来源 `dev-tools/wn-moon`；
 - 旧版期望里的 baseline 已并入用例的 inline 断言（`$caseT0/$caseT1` 对应原来的
   `{"$range": ["$t0","$t1"]}`）；等 v3 有了 `--record`/基线再考虑恢复独立基线。
 
 ## 看报告（浏览器）
 
 ```powershell
-at-view --open          # 在项目根：http://127.0.0.1:7710/
-at-view --dir . --port 0
+bin\at-view.exe --open          # 在项目根：http://127.0.0.1:7710/
+bin\at-view.exe --dir . --port 0
 ```
 
 页面内容：用例表（id/标题/契约/状态/耗时）、契约覆盖、红灯逐条 expected/actual；
