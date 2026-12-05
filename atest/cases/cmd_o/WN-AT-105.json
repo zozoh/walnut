@@ -1,6 +1,6 @@
 {
   "schema": "atest-case/1",
-  "id": "CASE-105",
+  "id": "WN-AT-105",
   "title": "命令通道建子目录、echo 写文件、@read 按路径读回内容",
   "contracts": ["cmd_o @create", "cmd_echo -n", "cmd_o @read"],  "fixtures": [
     { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },

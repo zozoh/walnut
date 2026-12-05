@@ -36,7 +36,7 @@ moon build --target native
 
 | 参数 | 说明 |
 |---|---|
-| `--only CASE-101,CASE-301` | 只跑指定用例 |
+| `--only WN-AT-101,WN-AT-301` | 只跑指定用例 |
 | `--check` | 只校验（schema / 动作 / 参数 / contracts），不执行 |
 | `--level L2` | 换实例级别（会话名跟着变） |
 | `--driver runtime/ui/driver.mjs` | 跑 UI 动作时需要 |
@@ -57,7 +57,7 @@ atest/
 ```json
 {
   "schema": "atest-case/1",
-  "id": "CASE-101",
+  "id": "WN-AT-101",
   "title": "在 atest-lab 下建目录后按路径读回",
   "contracts": ["cmd_o @create", "cmd_o @json"],
   "fixtures": [

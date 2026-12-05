@@ -1,6 +1,6 @@
 {
   "schema": "atest-case/1",
-  "id": "CASE-104",
+  "id": "WN-AT-104",
   "title": "改元数据后按路径读回新值",
   "contracts": ["cmd_o @update", "cmd_o @json"],  "fixtures": [
     { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },

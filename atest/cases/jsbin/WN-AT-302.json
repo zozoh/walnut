@@ -1,6 +1,6 @@
 {
   "schema": "atest-case/1",
-  "id": "CASE-302",
+  "id": "WN-AT-302",
   "title": "参数变化改变落库对象，同一条连跑两次仍幂等",
   "contracts": ["/api/demo/order/create", "cmd_o @json", "cmd_o @count"],  "fixtures": [
     { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },

@@ -1,6 +1,6 @@
 {
   "schema": "atest-case/1",
-  "id": "CASE-202",
+  "id": "WN-AT-202",
   "title": "令牌接口不带令牌 403、带令牌 200",
   "contracts": ["/api/demo/secret"],  "fixtures": [
     { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },

@@ -1,6 +1,6 @@
 {
   "schema": "atest-case/1",
-  "id": "CASE-203",
+  "id": "WN-AT-203",
   "title": "声明 http-resp-code 302 的接口跳转到指定 URL",
   "contracts": ["/api/demo/go"],  "fixtures": [
     { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },

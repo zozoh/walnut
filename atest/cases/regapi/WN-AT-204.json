@@ -1,6 +1,6 @@
 {
   "schema": "atest-case/1",
-  "id": "CASE-204",
+  "id": "WN-AT-204",
   "title": "接口写对象后副作用可在对象树里读到",
   "contracts": ["/api/demo/write", "cmd_o @json"],  "fixtures": [
     { "action": "std.obj.upload", "args": { "local": "atest/init/common.init", "path": "~/.atest/init/common.init" } },
