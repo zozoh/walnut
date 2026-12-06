@@ -607,6 +607,9 @@ async function cmdOpen(payload) {
     "--disable-extensions",
     "--disable-sync",
     "--disable-background-networking",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+    "--disable-background-timer-throttling",
     "--disable-component-update",
     "--mute-audio",
     "--hide-scrollbars",
@@ -740,7 +743,39 @@ async function cmdGoto(payload) {
 async function cmdClick(payload) {
   return withPage(payload, DEFAULT_TIMEOUT_MS, async (page, timeout) => {
     const sel = translateSelector(payload.select);
-    await page.locator(sel).first().click({ timeout });
+    const loc = page.locator(sel).first();
+    await loc.waitFor({ state: "visible", timeout });
+    // 用 DOM click：CDP attach 到系统 Chrome（headless=new）时 Input.dispatchMouseEvent 可能被丢弃，
+    // 小目标（自定义 checkbox）点不中、大按钮却能“碰巧”命中。DOM click 对 SPA 的 @click 处理器稳定。
+    await loc.evaluate((el) => {
+      el.scrollIntoView({ block: "center", inline: "center" });
+      // 完整鼠标序列：ti 的下拉/菜单在 mousedown 上打开，只 click 不够；
+      // 同时绕过 bar-mask 之类覆盖层（CDP attach 时真实鼠标可能被丢弃）。
+      const opts = { bubbles: true, cancelable: true, view: window, button: 0 };
+      el.dispatchEvent(new MouseEvent("mousedown", opts));
+      el.dispatchEvent(new MouseEvent("mouseup", opts));
+      el.click();
+    });
+    return { ok: true, clicked: true, ...(await pageInfo(page)) };
+  });
+}
+
+async function cmdMenu(payload) {
+  return withPage(payload, DEFAULT_TIMEOUT_MS, async (page, timeout) => {
+    const trigger = translateSelector(payload.trigger);
+    const item = translateSelector(payload.item);
+    const seq = (el) => {
+      el.scrollIntoView({ block: "center", inline: "center" });
+      const opts = { bubbles: true, cancelable: true, view: window, button: 0 };
+      el.dispatchEvent(new MouseEvent("mousedown", opts));
+      el.dispatchEvent(new MouseEvent("mouseup", opts));
+      el.click();
+    };
+    // 菜单是瞬态的：打开它的进程一退出，下拉就关了；所以 trigger+item 必须在同一次连接里点。
+    await page.locator(trigger).first().evaluate(seq);
+    const loc = page.locator(item).first();
+    await loc.waitFor({ state: "visible", timeout });
+    await loc.evaluate(seq);
     return { ok: true, clicked: true, ...(await pageInfo(page)) };
   });
 }
@@ -750,7 +785,14 @@ async function cmdFill(payload) {
     const sel = translateSelector(payload.select);
     if (payload.value === undefined || payload.value === null) throw failErr("载荷缺少 value");
     const value = String(payload.value);
-    await page.locator(sel).first().fill(value, { timeout });
+    const loc = page.locator(sel).first();
+    await loc.fill(value, { timeout });
+    // 有些 tijs 表单只在 change/blur 时提交 v-model；只 input 会让 Prompt 读到空值。
+    await loc.evaluate((el) => {
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      el.blur();
+    });
     return { ok: true, filled: true, value, ...(await pageInfo(page)) };
   });
 }
@@ -897,6 +939,7 @@ const COMMANDS = {
   open: cmdOpen,
   goto: cmdGoto,
   click: cmdClick,
+  menu: cmdMenu,
   fill: cmdFill,
   select: cmdSelect,
   read: cmdRead,
