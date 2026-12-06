@@ -8,38 +8,32 @@ step 是一个标准动作 + 若干断言。设计见
 > 旧的 md 用例 + Python 脚本 + baseline 已迁移删除，历史在 git（`4bfc7e8bb` 及之前）；
 > 迁移前备份在 `.tmp/atest-backup-20261205-234754/`（不入库）。
 
-> **命令在哪？** 都在本仓库 `bin\`（MoonBit 编译产物）：`bin\at-run.exe`、`bin\at-view.exe`、`bin\wn-cli.exe`。
+> **命令在哪？** 都在本仓库 `bin\`（MoonBit 编译产物）：`at-run.exe`、`at-view.exe`、
+> `wn-cli.exe`、`at-runtime-ui-driver.mjs`。
 
 ## 跑
 
-先构建 runner（只需一次）：
+工具在 `bin\`，**裸跑即可**：默认 L1、demo 域、`L1-demo-00` 会话、`http://127.0.0.1:8080`，
+全部来自工作区 `.at/at-config.json`；自动登录用 `auth.demo`。
 
 ```powershell
-cd dev-tools/wn-moon
-moon build --target native
+bin\at-run.exe                  # 全量
+bin\at-run.exe --only WN-AT-101 # 只跑一条
+bin\at-run.exe --check          # 只校验
 ```
 
-直接跑即可（`bin\at-run.exe` 会读 `atest/credentials.json` 自动登录，见下）：
-
-```powershell
-bin\at-run.exe --url http://127.0.0.1:8080 --se L1-demo-00
-```
-
-凭据（本机文件，已 gitignore）：`atest/credentials.json`
+配置（工作区级，不进 git；示例见 `bin/README.md`）：
 
 ```json
-{"usr": "demo", "passwd": "123456"}
+{
+  "projects": { "walnut": { "domain": "demo", "level": "L1", "se": "L1-demo-00" } },
+  "auth": { "demo": { "usr": "demo", "passwd": "123456" } }
+}
 ```
 
 - 测试域是 `demo`，接口在域内执行，**必须**用 demo 用户（不要用 bunya，否则读不到副作用对象）；
-- 想换用户：`bin\at-run.exe --usr <u> --passwd <p>`，或改这份 JSON；
+- 换用户：`bin\at-run.exe --usr <u> --passwd <p>`；换实例：`--level L2` / `--url …` / `--se …`；
 - 手工 login 仍然可用，但不是必须：`bin\wn-cli.exe login --usr demo --passwd 123456 --url http://127.0.0.1:8080 --se L1-demo-00`。
-
-跑（在 walnut 仓库根）：
-
-```powershell
-bin\at-run.exe --url http://127.0.0.1:8080 --se L1-demo-00
-```
 
 常用参数：
 
@@ -47,8 +41,12 @@ bin\at-run.exe --url http://127.0.0.1:8080 --se L1-demo-00
 |---|---|
 | `--only WN-AT-101,WN-AT-301` | 只跑指定用例 |
 | `--check` | 只校验（schema / 动作 / 参数 / contracts），不执行 |
-| `--level L2` | 换实例级别（会话名跟着变） |
-| `--driver runtime/ui/driver.mjs` | 跑 UI 动作时需要 |
+| `--level L2` | 换实例级别（默认从配置来） |
+| `--config <file>` | 指定 at-config.json（默认从项目目录逐级向上找） |
+| `--url <url>` / `--se <se>` | 覆盖配置里的实例地址 / 会话名 |
+
+UI 动作不需要再传 `--driver`：默认找 `bin\at-runtime-ui-driver.mjs`，Playwright 路径由
+配置 `ui.playwright` 指定；前端地址用变量 `{{$uiBase}}`（来自 `ui.baseUrl`）。
 
 退出码：`0` 全绿 / `1` 有红 / `2` 环境问题。
 
