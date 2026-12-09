@@ -39,6 +39,7 @@ sqlx [daoName] [@filter ...]
 @set        # 设置上下文变量（ID、时间、序列等）
 @pipe       # 设置/查看管道上下文
 @dvcheck    # 数据版本检查
+@expect     # 断言最近一次结果的行数
 @trans      # 设置本命令周期的事务级别
 @exec       # 执行 INSERT / UPDATE / DELETE
 @query      # 执行 SELECT
@@ -55,6 +56,7 @@ sqlx [daoName] [@filter ...]
 - [`@set`](cmd_sqlx_set.md) —— 生成/设置变量
 - [`@pipe`](cmd_sqlx_pipe.md) —— 管道上下文
 - [`@dvcheck`](cmd_sqlx_dvcheck.md) —— 乐观锁式版本检查
+- [`@expect`](cmd_sqlx_expect.md) —— 断言最近一次 `@exec` / `@query` 的行数
 - [`@trans`](cmd_sqlx_trans.md) —— 事务
 - [`@exec`](cmd_sqlx_exec.md) —— 非查询执行
 - [`@query`](cmd_sqlx_query.md) —— 查询
