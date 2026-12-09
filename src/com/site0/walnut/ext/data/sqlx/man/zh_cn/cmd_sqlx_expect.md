@@ -13,11 +13,11 @@ sqlx @expect
 ```
 
 - `field` 可选值：
-  - `updateCount`（默认）：`@exec` 的影响行数；批量执行时为累计行数
-  - `batchTotal`：`@exec` 的批次条数
+  - `updateCount`（默认）：最近一次 `@exec` 的影响行数；批量执行时为各语句影响行数之和
+  - `batchTotal`：批量执行时各语句影响行数之和（兼容字段，与 `updateCount` 相同）
   - `rowCount`：`@query` 返回的行数
 - 只做**精确匹配**；`value` 必须是整数。
-- 只读最近一次**被记录**的结果；`@exec -noresult` 之类不会留下结果，`@expect` 会报 `noResult`。
+- 只读**最近一次** `@exec` / `@query` 的结果；`@exec -noresult` 仍会记录最近一次结果供 `@expect` 使用，只是不输出、不累加到 `result`。
 - 支持简写：`@expect 3` 等价于 `@expect updateCount 3`。
 
 # 错误

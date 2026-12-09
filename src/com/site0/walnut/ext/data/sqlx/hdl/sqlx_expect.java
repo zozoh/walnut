@@ -53,7 +53,7 @@ public class sqlx_expect extends SqlxFilter {
             throw Er.create("e.cmd.sqlx_expect.badValue", expectedText);
         }
 
-        Object result = fc.result;
+        Object result = null != fc.lastResult ? fc.lastResult : fc.result;
         if (null == result) {
             throw Er.create("e.cmd.sqlx_expect.noResult", field);
         }

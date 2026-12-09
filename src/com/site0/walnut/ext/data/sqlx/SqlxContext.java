@@ -105,6 +105,14 @@ public class SqlxContext extends JvmFilterContext {
 
     public Object result;
 
+    /**
+     * 最近一次 @exec / @query 的结果（不受之前结果累加影响）。
+     * <p>
+     * 供 {@code @expect} 等需要“最近一次”语义的过滤器使用；{@link #result}
+     * 仍保留原有“整个命令周期合并结果”的行为。
+     */
+    public Object lastResult;
+
     public SqlxContext() {
         this.query = new QueryProcessor(log);
         this.exec = new ExecProcessor(log);

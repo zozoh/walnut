@@ -154,6 +154,8 @@ public class sqlx_exec extends SqlxFilter {
                                 ZParams params,
                                 Connection conn,
                                 SqlExecResult re) {
+        // 无论是否输出，都记录“最近一次”结果，供 @expect 使用
+        fc.lastResult = re;
         if (!params.is("noresult")) {
             // 合并
             if (fc.result instanceof SqlExecResult) {

@@ -63,6 +63,9 @@ public class sqlx_query extends SqlxFilter {
             beans = list;
         }
 
+        // 记录“最近一次”结果，供 @expect 使用（-set 模式也一样）
+        fc.lastResult = beans;
+
         // 设置到管道上下文
         if (params.has("set")) {
             String pipeKey = params.getString("set");

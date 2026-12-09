@@ -115,7 +115,9 @@ public class ExecProcessor implements SqlProcessor<SqlExecResult> {
 
             // 执行
             int[] batchResult = sta.executeBatch();
-            re.updateCount = sta.getUpdateCount();
+            // updateCount 表示本批各语句影响行数之和；批量后 sta.getUpdateCount() 不可靠
+            re.updateCount = Wnum.sum(batchResult);
+            // batchTotal 保留原语义（各语句影响行数之和），兼容已有调用方
             re.batchTotal = Wnum.sum(batchResult);
 
         }

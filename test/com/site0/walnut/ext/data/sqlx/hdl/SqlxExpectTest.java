@@ -75,6 +75,24 @@ public class SqlxExpectTest {
     }
 
     @Test
+    public void testLastResultPreferred() {
+        SqlxContext fc = execResult(0, 0);
+        SqlExecResult last = new SqlExecResult();
+        last.updateCount = 2;
+        fc.lastResult = last;
+        new sqlx_expect().process(null, fc, P("updateCount", "2"));
+    }
+
+    @Test
+    public void testLastResultOverridesAccumulated() {
+        SqlxContext fc = execResult(2, 2);
+        SqlExecResult last = new SqlExecResult();
+        last.updateCount = 0;
+        fc.lastResult = last;
+        expectFail(fc, "e.cmd.sqlx_expect.fail", P("updateCount", "2"));
+    }
+
+    @Test
     public void testRowCountPass() {
         new sqlx_expect().process(null, rows(1), P("rowCount", "1"));
     }
