@@ -19,8 +19,7 @@ import com.site0.walnut.ext.xo.provider.XoClientProvider;
 /**
  * 回归用例：两个线程同时首次取同一个 client。
  *
- * 老实现里二次检查写成 clients.get(name)，而写入用 key = "home::name"，
- * 检查永远落空 —— 第二个线程会再 build 一份，并把第一份覆盖掉。
+ * 老实现里二次检查写成 clients.get(name)，而写入用 key = "home::name"， 检查永远落空 —— 第二个线程会再 build 一份，并把第一份覆盖掉。
  */
 public class XoClientManagerTest {
 
@@ -70,6 +69,7 @@ public class XoClientManagerTest {
         XoClientManager<String> mgr = new XoClientManager<String>(provider);
         WnObj oHome = new WnIoObj().path("/home/x");
 
+        @SuppressWarnings("unchecked")
         final XoClientWrapper<String>[] got = new XoClientWrapper[2];
         Thread t1 = new Thread(() -> got[0] = mgr.getClient(null, oHome, "cos"), "xo-1");
         t1.start();
