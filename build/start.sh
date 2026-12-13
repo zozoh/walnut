@@ -70,4 +70,7 @@ cd $WALNUT_HOME;
 pwd;
 CMD="java $JV_OPS $WN_MAIN_CLASS"
 echo $CMD;
-$CMD
+# ! 必须 exec：容器里本脚本就是 PID 1，不用 exec 的话 SIGTERM 会停在 bash 上
+# ! （bash 不转发信号，内核也会丢弃 PID 1 未注册处理函数的信号），
+# ! java 收不到信号 -> shutdown hook / WnStop 不触发 -> docker stop 只能等超时 SIGKILL
+exec $CMD
