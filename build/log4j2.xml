@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<Configuration status="WARN">
+<!-- shutdownHook="disable"：JVM 关机钩子是并发跑的，log4j2 自己的钩子若先跑会
+     把 context / appender 关掉，导致 WnWebBoot.destroy() 最后几行（deposed /
+     destroyed）静默丢失。appender 全是同步 RollingFile，关掉这个钩子不影响落盘。 -->
+<Configuration status="WARN" shutdownHook="disable">
     
     <Appenders>
         <!-- 控制台输出 -->
