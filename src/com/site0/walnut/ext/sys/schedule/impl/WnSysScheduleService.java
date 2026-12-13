@@ -274,7 +274,12 @@ public class WnSysScheduleService implements WnSysScheduleApi {
                         slot.setExpi(msToday + y * 60 + ms1day);
 
                         // 持久化
-                        WnObj o = io.create(scheduleHome, slot.getName(), WnRace.FILE);
+                        // ! 这里必须幂等：槽对象名是确定的（日期-槽位-任务），
+                        // ! 上一次进程可能刚建完对象、还没写索引就被 kill（不干净的
+                        // ! down/up，或两个实例重叠），重启后会重新加载同一个槽。
+                        // ! 用 create 会撞 e.io.obj.exists，整个事务中断、索引写不进去，
+                        // ! BGT_CRON 每 10ms 重试一次 → 死循环刷日志、cron 全线停摆。
+                        WnObj o = io.createIfNoExists(scheduleHome, slot.getName(), WnRace.FILE);
                         NutMap meta = new NutMap();
                         slot.updateBeanFields(meta);
                         slot.setMeta(o);

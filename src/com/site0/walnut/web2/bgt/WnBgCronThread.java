@@ -138,7 +138,9 @@ public class WnBgCronThread extends WnBgThread {
                 // 其他错误就打印一下
                 else {
                     log.warn("Run Cron Error", e);
-                    Wlang.quiteSleep(10);
+                    // 退避 1 秒：持续性错误（比如槽对象撞名）不能 10ms 一次空转，
+                    // 否则日志刷屏、CPU 打满，cron 全线停摆
+                    Wlang.quiteSleep(1000);
                 }
             }
             catch (Throwable e) {
@@ -148,7 +150,8 @@ public class WnBgCronThread extends WnBgThread {
                     break;
                 }
                 log.warn("Other Error", e);
-                Wlang.quiteSleep(10);
+                // 同上：退避 1 秒，不要 10ms 空转刷日志
+                Wlang.quiteSleep(1000);
             }
         }
         // 退出日志
