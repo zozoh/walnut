@@ -133,13 +133,8 @@ public class JvmAtomRunner {
                 // 拆包 ...
                 Throwable ue = Er.unwrap(e);
 
-                // 如果仅仅显示警告，则日志记录警告信息
+                // 错误信息与异常栈一起落到日志，便于定位具体出错的函数
                 if (log.isWarnEnabled()) {
-                    log.warnf("AR_ERROR: %s", ue.toString());
-                }
-
-                // 有必要的话，显示错误堆栈
-                if (!(ue instanceof WebException)) {
                     log.warn(String.format("AR_ERROR: %s", ue.toString()), ue);
                 }
 

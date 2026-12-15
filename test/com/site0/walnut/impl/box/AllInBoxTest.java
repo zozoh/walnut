@@ -10,6 +10,7 @@ import com.site0.walnut.impl.box.cmd.WnServiceCommandSmokeTest;
 @Suite.SuiteClasses({LinuxTerminalTest.class,
                      JvmCmdTest.class,
                      JvmAtomInterruptTest.class,
+                     JvmAtomErrorLogTest.class,
                      JscEmptyScriptTest.class,
                      WnServiceCommandSmokeTest.class})
 public class AllInBoxTest {}

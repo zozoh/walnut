@@ -43,6 +43,14 @@ class WnLog4j implements WnLog {
         return __prefix() + msg;
     }
 
+    /** 对齐 Nutz AbstractLog：格式化参数末尾是 Throwable 时，同时作为异常栈输出 */
+    private static Throwable __lastThrowable(Object... args) {
+        if (null != args && args.length > 0 && args[args.length - 1] instanceof Throwable) {
+            return (Throwable) args[args.length - 1];
+        }
+        return null;
+    }
+
     @Override
     public void log(int level, Object fmt, Object... args) {
         if (__off())
@@ -50,23 +58,24 @@ class WnLog4j implements WnLog {
         String s = (fmt instanceof String) ? String.format((String) fmt, args)
             : String.valueOf(fmt);
         String msg = __prefix() + s;
+        Throwable t = __lastThrowable(args);
         if (level >= WnLogs.LEVEL_FATAL) {
-            log.fatal(msg);
+            log.fatal(msg, t);
         }
         else if (level >= WnLogs.LEVEL_ERROR) {
-            log.error(msg);
+            log.error(msg, t);
         }
         else if (level >= WnLogs.LEVEL_WARN) {
-            log.warn(msg);
+            log.warn(msg, t);
         }
         else if (level >= WnLogs.LEVEL_INFO) {
-            log.info(msg);
+            log.info(msg, t);
         }
         else if (level >= WnLogs.LEVEL_DEBUG) {
-            log.debug(msg);
+            log.debug(msg, t);
         }
         else {
-            log.trace(msg);
+            log.trace(msg, t);
         }
     }
 
@@ -84,7 +93,7 @@ class WnLog4j implements WnLog {
     public void fatalf(String fmt, Object... args) {
         if (__off())
             return;
-        log.fatal(__prefix() + String.format(fmt, args));
+        log.fatal(__prefix() + String.format(fmt, args), __lastThrowable(args));
     }
 
     @Override
@@ -106,7 +115,7 @@ class WnLog4j implements WnLog {
     public void errorf(String fmt, Object... args) {
         if (__off())
             return;
-        log.error(__prefix() + String.format(fmt, args));
+        log.error(__prefix() + String.format(fmt, args), __lastThrowable(args));
     }
 
     @Override
@@ -130,7 +139,7 @@ class WnLog4j implements WnLog {
     public void warnf(String fmt, Object... args) {
         if (__off())
             return;
-        log.warn(__prefix() + String.format(fmt, args));
+        log.warn(__prefix() + String.format(fmt, args), __lastThrowable(args));
     }
 
     @Override
@@ -156,7 +165,7 @@ class WnLog4j implements WnLog {
     public void infof(String fmt, Object... args) {
         if (__off())
             return;
-        log.info(__prefix() + String.format(fmt, args));
+        log.info(__prefix() + String.format(fmt, args), __lastThrowable(args));
     }
 
     @Override
@@ -182,7 +191,7 @@ class WnLog4j implements WnLog {
     public void debugf(String fmt, Object... args) {
         if (__off())
             return;
-        log.debug(__prefix() + String.format(fmt, args));
+        log.debug(__prefix() + String.format(fmt, args), __lastThrowable(args));
     }
 
     @Override
@@ -208,7 +217,7 @@ class WnLog4j implements WnLog {
     public void tracef(String fmt, Object... args) {
         if (__off())
             return;
-        log.trace(__prefix() + String.format(fmt, args));
+        log.trace(__prefix() + String.format(fmt, args), __lastThrowable(args));
     }
 
     @Override

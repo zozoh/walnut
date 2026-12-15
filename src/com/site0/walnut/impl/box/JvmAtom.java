@@ -79,7 +79,7 @@ class JvmAtom extends JvmCmd implements Atom {
                 else {
                     // 有必要的话，显示错误堆栈
                     if (log.isWarnEnabled()) {
-                        log.warnf("Atom[%d] ERROR: %s : %s", id, errMsg, ue);
+                        log.warn(String.format("Atom[%d] ERROR: %s", id, errMsg), ue);
                     }
                     sys.err.println(errMsg);
                     Streams.safeFlush(sys.err);
