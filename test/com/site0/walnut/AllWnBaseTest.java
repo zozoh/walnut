@@ -7,7 +7,6 @@ import com.site0.walnut.api.AllApiTest;
 import com.site0.walnut.cache.AllCacheTest;
 import com.site0.walnut.cheap.AllCheapTest;
 import com.site0.walnut.core.AllCoreTest;
-import com.site0.walnut.core.eot.AllExpiObjTableTest;
 import com.site0.walnut.cron.WnCronTest;
 import com.site0.walnut.ext.AllExtTest;
 import com.site0.walnut.impl.AllImplTest;
@@ -28,7 +27,6 @@ import com.site0.walnut.web2.AllWeb2Test;
                      AllApiTest.class,
                      AllCheapTest.class,
                      AllCoreTest.class,
-                     AllExpiObjTableTest.class,
                      AllUtilTest.class,
                      WnCronTest.class,
                      WnMatchTest.class,

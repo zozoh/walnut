@@ -27,5 +27,6 @@ import com.site0.walnut.util.tmpl.AllTmplTest;
                      ZParamsTest.class,
                      JvmTunnelTest.class,
                      WbankTest.class,
+                     WnServiceGateTest.class,
                      WnStopTest.class})
 public class AllUtilTest {}

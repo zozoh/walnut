@@ -4,8 +4,6 @@ import org.junit.runner.RunWith;
 import org.junit.runners.Suite;
 import com.site0.walnut.ext.app.impl.AppInitServiceTest;
 import com.site0.walnut.ext.data.AllExtDataTest;
-import com.site0.walnut.ext.data.o.util.WnPopsTest;
-import com.site0.walnut.ext.data.sqlx.AllSqlxTest;
 import com.site0.walnut.ext.dsync.bean.WnDataSyncItemTest;
 import com.site0.walnut.ext.media.AllMediasTest;
 import com.site0.walnut.ext.net.AllNetTest;
@@ -17,9 +15,7 @@ import com.site0.walnut.ext.xo.AllXoTest;
                      AppInitServiceTest.class,
                      AllMediasTest.class,
                      AllExtDataTest.class,
-                     WnPopsTest.class,
                      AllNetTest.class,
                      AllSysTest.class,
-                     WnDataSyncItemTest.class,
-                     AllSqlxTest.class})
+                     WnDataSyncItemTest.class,})
 public class AllExtTest {}
