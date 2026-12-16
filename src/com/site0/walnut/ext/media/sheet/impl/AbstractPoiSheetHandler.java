@@ -9,7 +9,6 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 
-import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
@@ -80,7 +79,7 @@ public abstract class AbstractPoiSheetHandler extends AbstractSheetHandler {
             if (tmpl != null) {
                 wb = tmpl;
             } else {
-                wb = new HSSFWorkbook();
+                wb = createWorkbook();
             }
 
             // 从工作表读取数据

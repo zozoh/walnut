@@ -7,7 +7,6 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
-import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
 
@@ -93,7 +92,13 @@ public class CsvSheetHandler extends AbstractSheetHandler {
             String line;
             // 输出标题栏
             if (!noheader) {
-                line = Ws.join(keys, sep) + "\n";
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < keys.length; i++) {
+                    if (i > 0)
+                        sb.append(sep);
+                    sb.append(__escapeCsv(keys[i], sep));
+                }
+                line = sb.append("\n").toString();
                 writer.write(line);
             }
 
@@ -105,28 +110,23 @@ public class CsvSheetHandler extends AbstractSheetHandler {
                 this._on_process(i++, len, map);
 
                 // 准备输出
-                ArrayList<Object> cells = new ArrayList<>(map.size());
+                StringBuilder sb = new StringBuilder();
                 for (int x = 0; x < keys.length; x++) {
+                    if (x > 0)
+                        sb.append(sep);
                     String key = keys[x];
                     Object val = map.get(key);
                     // 空值
                     if (null == val) {
                         val = emptyCell;
                     }
-                    // 值包含空格
+                    // 按 CSV 规则转义
                     else {
-                        String str = Castors.me().castToString(val);
-                        // 替换双引号
-                        str = str.replace('"', '“');
-                        if (str.matches("^.*[ \\t\\n\\r]+.*$")) {
-                            val = "\"" + str + "\"";
-                        } else {
-                            val = str;
-                        }
+                        val = Castors.me().castToString(val);
                     }
-                    cells.add(val);
+                    sb.append(__escapeCsv((String) val, sep));
                 }
-                line = Ws.join(sep, cells) + "\n";
+                line = sb.append("\n").toString();
                 // 写入
                 writer.write(line);
             }
@@ -139,6 +139,29 @@ public class CsvSheetHandler extends AbstractSheetHandler {
         finally {
             Streams.safeFlush(writer);
         }
+    }
+
+    private String __escapeCsv(String str, String sep) {
+        if (null == str) {
+            return "";
+        }
+        boolean needQuote = false;
+        for (int i = 0; i < str.length(); i++) {
+            char c = str.charAt(i);
+            if ('"' == c
+                || '\r' == c
+                || '\n' == c
+                || ' ' == c
+                || '\t' == c
+                || sep.indexOf(c) >= 0) {
+                needQuote = true;
+                break;
+            }
+        }
+        if (!needQuote) {
+            return str;
+        }
+        return "\"" + str.replace("\"", "\"\"") + "\"";
     }
 
 }
