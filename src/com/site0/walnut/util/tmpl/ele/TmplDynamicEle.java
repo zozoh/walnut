@@ -180,7 +180,7 @@ public abstract class TmplDynamicEle implements TmplEle {
         catch (Exception e) {
             throw Er.create(e,
                             "e.tmpl.value.invalid",
-                            String.format("模板[%s] 的 key[%s] 值[%s] 无法转换为 %s",
+                            String.format("Template[%s] key[%s] value[%s] cannot be converted to %s",
                                           this.toString(),
                                           this.key,
                                           val,

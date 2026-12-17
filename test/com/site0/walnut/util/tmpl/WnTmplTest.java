@@ -209,6 +209,7 @@ public class WnTmplTest {
                            "${Weight<double:0.###>?}",
                            "key[Weight]",
                            "13..5",
+                           "cannot be converted to double",
                            "double");
     }
 
