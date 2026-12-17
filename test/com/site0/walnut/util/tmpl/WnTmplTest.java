@@ -58,12 +58,9 @@ public class WnTmplTest {
 
     @Test
     public void test_string_html_newline() {
-        assertEquals("a<br>b",
-                     WnTmpl.exec("${s<string:@html>}", new NutMap().setv("s", "a\nb")));
-        assertEquals("a<br>b",
-                     WnTmpl.exec("${s<string:@html>}", new NutMap().setv("s", "a\r\nb")));
-        assertEquals("a<br>b",
-                     WnTmpl.exec("${s<string:@html>}", new NutMap().setv("s", "a\rb")));
+        assertEquals("a<br>b", WnTmpl.exec("${s<string:@html>}", new NutMap().setv("s", "a\nb")));
+        assertEquals("a<br>b", WnTmpl.exec("${s<string:@html>}", new NutMap().setv("s", "a\r\nb")));
+        assertEquals("a<br>b", WnTmpl.exec("${s<string:@html>}", new NutMap().setv("s", "a\rb")));
     }
 
     @Test
@@ -80,8 +77,9 @@ public class WnTmplTest {
         assertEquals("&lt;b&gt;hi&lt;/b&gt; &amp; &quot;you&quot;",
                      WnTmpl.exec("${s<:@trim;@html>}", context));
         // 按声明顺序执行：先 @replace 再 @html，& 已被替换成 AND，不会被转义
-        assertEquals("A AND B", WnTmpl.exec("${s<:@replace'&','AND';@html>}",
-                                            new NutMap().setv("s", "A & B")));
+        assertEquals("A AND B",
+                     WnTmpl.exec("${s<:@replace'&','AND';@html>}",
+                                 new NutMap().setv("s", "A & B")));
     }
 
     @Test
@@ -283,8 +281,7 @@ public class WnTmplTest {
     @Test
     public void test_double_ok() {
         assertEquals("13.5",
-                     WnTmpl.exec("${Weight<double:0.###>?}",
-                                 new NutMap().setv("Weight", "13.5")));
+                     WnTmpl.exec("${Weight<double:0.###>?}", new NutMap().setv("Weight", "13.5")));
     }
 
 }
