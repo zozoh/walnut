@@ -29,3 +29,7 @@ ooml demo.xlsx @xlsx @sheet @beans -q
    "Type" : "45"
 }]
 ```
+
+# 错误信息
+
+如果 `@mapping` 的模板把单元格内容转成数字失败（例如 `13..5` 转 `double`），命令会报错并给出行号、字段名、原始值和目标类型，不会把非法数字静默转成 0 或忽略。错误格式见 `ooml @mapping` 的帮助。

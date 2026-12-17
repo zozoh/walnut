@@ -48,7 +48,7 @@ public class XlsxRow {
     }
 
     public NutBean toBean(Map<String, String> header) {
-        NutMap bean = new NutMap();
+        NutMap bean = new XlsxRowBean(rowIndex);
         for (XlsxCell cell : cells) {
             Matcher m = XlsxSheet._K_M.matcher(cell.getReference());
             if (m.find()) {

@@ -24,3 +24,12 @@ ooml @mapping
 ooml ~/abc.xlsx @mapping -f mapping.json
 ```
 
+# 错误信息
+
+字段的 `tmpl` 中若使用数字占位符（`<int>` / `<long>` / `<float>` / `<double>`），遇到非法数字（如 `13..5`）时不会静默转成 0，而是报错并带出定位信息：
+
+```bash
+e.ooml.beans.invalidRow : row[5]: e.bean.mapping.invalid : field[Weight] name[总重]: e.tmpl.value.invalid : 模板[${Weight<double:0.###>?}] 的 key[Weight] 值[13..5] 无法转换为 double
+```
+
+错误依次包含 Excel 行号（`row[...]`）、mapping 字段键（`field[...]`）、输出字段名（`name[...]`）、模板表达式、原始值和目标数字类型。

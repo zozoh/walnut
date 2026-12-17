@@ -40,6 +40,14 @@ tmpl [-showkeys] @load [来源] @vars [变量JSON] @render
 @render    # 渲染并输出
 ```
 
+## 数字占位符
+
+`<int>` / `<long>` / `<float>` / `<double>` 占位符遇到非法数字时抛出 `e.tmpl.value.invalid`，错误信息包含模板表达式、key、原始值和目标数字类型，不会静默转成 0：
+
+```bash
+e.tmpl.value.invalid : 模板[${Weight<double:0.###>?}] 的 key[Weight] 值[13..5] 无法转换为 double
+```
+
 # 示例
 
 ```bash

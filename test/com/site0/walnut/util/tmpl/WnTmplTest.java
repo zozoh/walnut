@@ -5,6 +5,7 @@ import static org.junit.Assert.*;
 import java.util.Date;
 
 import org.junit.Test;
+import org.nutz.web.WebException;
 import com.site0.walnut.util.Wlang;
 import com.site0.walnut.util.Wtimes;
 import org.nutz.lang.util.NutMap;
@@ -183,6 +184,69 @@ public class WnTmplTest {
 
         assertEquals("yes", WnTmpl.exec("${v<boolean:/yes>}", Wlang.map("v:true")));
         assertEquals("", WnTmpl.exec("${v<boolean:/yes>}", Wlang.map("v:false")));
+    }
+
+    private WebException assertTmplNumError(String tmpl, NutMap context, String... expected) {
+        try {
+            WnTmpl.exec(tmpl, context);
+            fail("Template should fail: " + tmpl);
+            return null;
+        }
+        catch (WebException e) {
+            assertEquals("e.tmpl.value.invalid", e.getKey());
+            String msg = e.toString();
+            for (String s : expected) {
+                assertTrue("Error should contain [" + s + "] but was: " + msg, msg.contains(s));
+            }
+            return e;
+        }
+    }
+
+    @Test
+    public void test_invalid_double() {
+        assertTmplNumError("${Weight<double:0.###>?}",
+                           new NutMap().setv("Weight", "13..5"),
+                           "${Weight<double:0.###>?}",
+                           "key[Weight]",
+                           "13..5",
+                           "double");
+    }
+
+    @Test
+    public void test_invalid_float() {
+        assertTmplNumError("${Rate<float:0.###>?}",
+                           new NutMap().setv("Rate", "13..5"),
+                           "${Rate<float:0.###>?}",
+                           "key[Rate]",
+                           "13..5",
+                           "float");
+    }
+
+    @Test
+    public void test_invalid_int() {
+        assertTmplNumError("${Count<int:%d>?}",
+                           new NutMap().setv("Count", "13..5"),
+                           "${Count<int:%d>?}",
+                           "key[Count]",
+                           "13..5",
+                           "int");
+    }
+
+    @Test
+    public void test_invalid_long() {
+        assertTmplNumError("${Id<long>?}",
+                           new NutMap().setv("Id", "13..5"),
+                           "${Id<long>?}",
+                           "key[Id]",
+                           "13..5",
+                           "long");
+    }
+
+    @Test
+    public void test_double_ok() {
+        assertEquals("13.5",
+                     WnTmpl.exec("${Weight<double:0.###>?}",
+                                 new NutMap().setv("Weight", "13.5")));
     }
 
 }

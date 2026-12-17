@@ -4,7 +4,6 @@ import java.text.DecimalFormat;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.nutz.castor.Castors;
 import com.site0.walnut.util.Ws;
 
 import com.site0.walnut.util.bank.HDirecton;
@@ -65,7 +64,7 @@ public class TmplFloatEle extends TmplDynamicEle {
 
     @Override
     protected String _val(Object val) {
-        Double n = Castors.me().castTo(val, Double.class);
+        Double n = __cast_num(val, Double.class, "float");
         if (null != n) {
             String v;
             if (null != decFormat) {

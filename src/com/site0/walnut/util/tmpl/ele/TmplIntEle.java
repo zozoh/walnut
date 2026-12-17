@@ -1,6 +1,5 @@
 package com.site0.walnut.util.tmpl.ele;
 
-import org.nutz.castor.Castors;
 import com.site0.walnut.util.Ws;
 
 public class TmplIntEle extends TmplDynamicEle {
@@ -12,7 +11,7 @@ public class TmplIntEle extends TmplDynamicEle {
 
     @Override
     protected String _val(Object val) {
-        Integer n = Castors.me().castTo(val, Integer.class);
+        Integer n = __cast_num(val, Integer.class, "int");
         if (null != n) {
             return String.format(fmt, n);
         }

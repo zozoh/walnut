@@ -39,6 +39,9 @@ import com.site0.walnut.util.tmpl.ele.TmplStringEle;
  * </ul>
  * <p/>
  * 如果没有声明类型，则当做 "string"
+ * <p/>
+ * 数字类型（int/long/float/double）转换失败时，不会静默转成 0，而是抛出 key 为
+ * <code>e.tmpl.value.invalid</code> 的业务错误，错误信息包含模板表达式、key、原始值和目标数字类型。
  *
  * @author zozoh(zozohtnt@gmail.com)
  */

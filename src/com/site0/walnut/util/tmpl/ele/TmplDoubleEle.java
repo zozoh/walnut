@@ -2,7 +2,6 @@ package com.site0.walnut.util.tmpl.ele;
 
 import java.text.DecimalFormat;
 
-import org.nutz.castor.Castors;
 import com.site0.walnut.util.Ws;
 
 public class TmplDoubleEle extends TmplDynamicEle {
@@ -22,7 +21,7 @@ public class TmplDoubleEle extends TmplDynamicEle {
 
     @Override
     protected String _val(Object val) {
-        Double n = Castors.me().castTo(val, Double.class);
+        Double n = __cast_num(val, Double.class, "double");
         if (null != n) {
             if (null != this.decFormat) {
                 return this.decFormat.format(n);

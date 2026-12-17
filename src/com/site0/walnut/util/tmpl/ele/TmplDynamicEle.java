@@ -6,6 +6,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
+import org.nutz.castor.Castors;
+
+import com.site0.walnut.api.err.Er;
 import com.site0.walnut.util.Ws;
 import org.nutz.lang.util.NutBean;
 import org.nutz.lang.util.NutMap;
@@ -65,7 +68,7 @@ public abstract class TmplDynamicEle implements TmplEle {
         }
         // 默认键
         if (null != _dft_key) {
-            sb.append('?').append('@').append(_dft_val);
+            sb.append('?').append('@').append(_dft_key);
         }
         // 默认值
         else if (null != _dft_val) {
@@ -158,6 +161,32 @@ public abstract class TmplDynamicEle implements TmplEle {
     }
 
     protected abstract String _val(Object val);
+
+    /**
+     * 将值转换成数字。转换失败时，抛出一个带模板信息的业务错误， 方便定位是哪个模板、哪个字段、什么原始值以及目标数字类型。
+     *
+     * @param val
+     *            原始值
+     * @param cls
+     *            目标 Java 类型
+     * @param numType
+     *            模板声明的数字类型名（int/long/float/double）
+     * @return 转换后的数字
+     */
+    protected <T> T __cast_num(Object val, Class<T> cls, String numType) {
+        try {
+            return Castors.me().castTo(val, cls);
+        }
+        catch (Exception e) {
+            throw Er.create(e,
+                            "e.tmpl.value.invalid",
+                            String.format("模板[%s] 的 key[%s] 值[%s] 无法转换为 %s",
+                                          this.toString(),
+                                          this.key,
+                                          val,
+                                          numType));
+        }
+    }
 
     public String getKey() {
         return key;

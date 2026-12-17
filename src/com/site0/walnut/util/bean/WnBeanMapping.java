@@ -117,72 +117,78 @@ public class WnBeanMapping extends LinkedHashMap<String, WnBeanField> {
                     continue;
                 }
 
-                Object val = null;
-                // 获取值: 条件选择
-                if (fld.hasMatchValue()) {
-                    val = fld.tryMatchValue(bean);
-                }
-                // 采用模板
-                else if (fld.hasTmpl()) {
-                    val = fld.getTemplate().render(bean);
-                }
-                // 从参考对象读取, 譬如:
-                // id:pet_id -> birthday
-                // ph:pet_path -> birthday
-                // 如果
-                // pet_id -> birthday
-                // 相当于
-                // id:pet_id -> birthday
-                else if (key.indexOf("->") > 0) {
-                    String[] ss = Ws.splitIgnoreBlank(key, "->");
-                    // 依次获取对象
-                    NutBean obj = bean;
-                    for (int i = 0; i < ss.length - 1; i++) {
-                        String k = ss[i];
-                        String[] kk = Ws.splitIgnoreBlank(k, ":");
-                        String type = "id";
-                        String keyv = k;
-                        if (kk.length > 1) {
-                            type = kk[0];
-                            keyv = kk[1];
+                try {
+                    Object val = null;
+                    // 获取值: 条件选择
+                    if (fld.hasMatchValue()) {
+                        val = fld.tryMatchValue(bean);
+                    }
+                    // 采用模板
+                    else if (fld.hasTmpl()) {
+                        val = fld.getTemplate().render(bean);
+                    }
+                    // 从参考对象读取, 譬如:
+                    // id:pet_id -> birthday
+                    // ph:pet_path -> birthday
+                    // 如果
+                    // pet_id -> birthday
+                    // 相当于
+                    // id:pet_id -> birthday
+                    else if (key.indexOf("->") > 0) {
+                        String[] ss = Ws.splitIgnoreBlank(key, "->");
+                        // 依次获取对象
+                        NutBean obj = bean;
+                        for (int i = 0; i < ss.length - 1; i++) {
+                            String k = ss[i];
+                            String[] kk = Ws.splitIgnoreBlank(k, ":");
+                            String type = "id";
+                            String keyv = k;
+                            if (kk.length > 1) {
+                                type = kk[0];
+                                keyv = kk[1];
+                            }
+                            // 用 ID
+                            if ("id".equals(type)) {
+                                String id = obj.getString(keyv);
+                                obj = io.get(id);
+                            }
+                            // 用路径
+                            else if ("ph".equals(type)) {
+                                String ph = obj.getString(keyv);
+                                String aph = Wn.normalizeFullPath(ph, vars);
+                                obj = io.fetch(null, aph);
+                            }
+                            if (null == obj) {
+                                break;
+                            }
                         }
-                        // 用 ID
-                        if ("id".equals(type)) {
-                            String id = obj.getString(keyv);
-                            obj = io.get(id);
-                        }
-                        // 用路径
-                        else if ("ph".equals(type)) {
-                            String ph = obj.getString(keyv);
-                            String aph = Wn.normalizeFullPath(ph, vars);
-                            obj = io.fetch(null, aph);
-                        }
-                        if (null == obj) {
-                            break;
+                        if (obj != null) {
+                            String k = ss[ss.length - 1];
+                            val = getFallback(obj, k);
                         }
                     }
-                    if (obj != null) {
-                        String k = ss[ss.length - 1];
-                        val = getFallback(obj, k);
+                    // 获取值：直接取值
+                    else {
+                        val = getFallback(bean, key);
                     }
-                }
-                // 获取值：直接取值
-                else {
-                    val = getFallback(bean, key);
-                }
 
-                // 如果为空则采用默认值
-                if (null == val) {
-                    val = fld.getDefaultAs();
-                }
+                    // 如果为空则采用默认值
+                    if (null == val) {
+                        val = fld.getDefaultAs();
+                    }
 
-                // 无视空
-                if (null == val && ignoreNil) {
-                    continue;
-                }
+                    // 无视空
+                    if (null == val && ignoreNil) {
+                        continue;
+                    }
 
-                // 执行映射
-                __map_bean_field_val(re, fld, val, key, bean);
+                    // 执行映射
+                    __map_bean_field_val(re, fld, val, key, bean);
+                }
+                // 搞个容易理解的错误
+                catch (Throwable e) {
+                    throw __field_error(key, fld, e);
+                }
             }
         }
         // 全部方式
@@ -211,21 +217,27 @@ public class WnBeanMapping extends LinkedHashMap<String, WnBeanField> {
 
                 // 执行映射
                 if (this.isFieldNameCanOutput(fld)) {
-                    Object val;
-                    // 获取值: 条件选择
-                    if (fld.hasMatchValue()) {
-                        val = fld.tryMatchValue(bean);
+                    try {
+                        Object val;
+                        // 获取值: 条件选择
+                        if (fld.hasMatchValue()) {
+                            val = fld.tryMatchValue(bean);
+                        }
+                        // 采用模板
+                        else if (fld.hasTmpl()) {
+                            val = fld.getTemplate().render(bean);
+                        }
+                        // 直接取值
+                        else {
+                            val = en.getValue();
+                        }
+                        // 执行值的映射
+                        __map_bean_field_val(re, fld, val, key, bean);
                     }
-                    // 采用模板
-                    else if (fld.hasTmpl()) {
-                        val = fld.getTemplate().render(bean);
+                    // 搞个容易理解的错误
+                    catch (Throwable e) {
+                        throw __field_error(key, fld, e);
                     }
-                    // 直接取值
-                    else {
-                        val = en.getValue();
-                    }
-                    // 执行值的映射
-                    __map_bean_field_val(re, fld, val, key, bean);
                 }
 
             }
@@ -273,55 +285,56 @@ public class WnBeanMapping extends LinkedHashMap<String, WnBeanField> {
                                       Object val,
                                       String key,
                                       NutBean bean) {
-        try {
-            String k2 = fld.getName(key);
-            Object v2 = fld.tryValueOptions(val);
-            Object v3 = WnValues.toValue(fld, v2, bean);
-            if (null != v3 || !fld.isIgnoreNull()) {
-                re.put(k2, v3);
-            }
+        String k2 = fld.getName(key);
+        Object v2 = fld.tryValueOptions(val);
+        Object v3 = WnValues.toValue(fld, v2, bean);
+        if (null != v3 || !fld.isIgnoreNull()) {
+            re.put(k2, v3);
+        }
 
-            // 看看还有没有别名字段
-            if (fld.hasAliasFields()) {
-                for (WnBeanField af : fld.getAliasFields()) {
-                    // 木有名字，那么无视
-                    String ka = af.getName(null);
-                    if (Ws.isBlank(ka)) {
-                        continue;
-                    }
-                    Object av = val;
-                    if (af.isUseMappedValue()) {
-                        av = v3;
-                    }
-                    // 获取值: 条件选择
-                    if (af.hasMatchValue()) {
-                        av = af.tryMatchValue(bean);
-                    }
-                    // 采用模板
-                    else if (af.hasTmpl()) {
-                        av = af.getTemplate().render(bean);
-                    }
+        // 看看还有没有别名字段
+        if (fld.hasAliasFields()) {
+            for (WnBeanField af : fld.getAliasFields()) {
+                // 木有名字，那么无视
+                String ka = af.getName(null);
+                if (Ws.isBlank(ka)) {
+                    continue;
+                }
+                Object av = val;
+                if (af.isUseMappedValue()) {
+                    av = v3;
+                }
+                // 获取值: 条件选择
+                if (af.hasMatchValue()) {
+                    av = af.tryMatchValue(bean);
+                }
+                // 采用模板
+                else if (af.hasTmpl()) {
+                    av = af.getTemplate().render(bean);
+                }
 
-                    Object av2 = af.tryValueOptions(av);
-                    Object av3 = WnValues.toValue(af, av2, bean);
-                    if (null != av3 || !af.isIgnoreNull()) {
-                        re.put(ka, av3);
+                Object av2 = af.tryValueOptions(av);
+                Object av3 = WnValues.toValue(af, av2, bean);
+                if (null != av3 || !af.isIgnoreNull()) {
+                    re.put(ka, av3);
 
-                        // 别名用来补充主字段的映射
-                        if (null == v3 && null != av3 && k2.equals(ka)) {
-                            v3 = av3;
-                        }
+                    // 别名用来补充主字段的映射
+                    if (null == v3 && null != av3 && k2.equals(ka)) {
+                        v3 = av3;
                     }
                 }
             }
         }
-        // 搞个容易理解的错误
-        catch (Throwable e) {
-            throw Er.createf("e.bean.mapping.invalid",
-                             "field[%s]: %s",
-                             key,
-                             e.toString());
-        }
+    }
+
+    /**
+     * 生成字段级映射错误。带上 mapping 字段键与输出字段名，并保留原始异常， 便于定位是哪个字段的模板渲染或值转换失败。
+     */
+    private RuntimeException __field_error(String key, WnBeanField fld, Throwable e) {
+        String k2 = fld.getName(key);
+        return Er.create(e,
+                         "e.bean.mapping.invalid",
+                         String.format("field[%s] name[%s]: %s", key, k2, e.toString()));
     }
 
     public void setFields(Map<String, Object> fields,
