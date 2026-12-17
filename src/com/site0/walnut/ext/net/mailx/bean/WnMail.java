@@ -32,6 +32,11 @@ public abstract class WnMail {
     protected String bcc;
 
     /**
+     * 回复地址（Reply-To）
+     */
+    protected String replyTo;
+
+    /**
      * 字符集（默认 UTF-8）
      */
     protected String charset;
@@ -71,6 +76,9 @@ public abstract class WnMail {
         if (this.hasBcc()) {
             ss.add("BCC: " + bcc);
         }
+        if (this.hasReplyTo()) {
+            ss.add("Reply-To: " + replyTo);
+        }
         ss.add(HR);
         if (this.hasContent()) {
             ss.add(this.getContent());
@@ -93,6 +101,7 @@ public abstract class WnMail {
         this.to = mail.to;
         this.cc = mail.cc;
         this.bcc = mail.bcc;
+        this.replyTo = mail.replyTo;
 
         if (!Ws.isBlank(mail.charset)) {
             this.charset = mail.charset;
@@ -197,6 +206,22 @@ public abstract class WnMail {
 
     public void setBcc(String bcc) {
         this.bcc = bcc;
+    }
+
+    public boolean hasReplyTo() {
+        return !Ws.isBlank(replyTo);
+    }
+
+    public void addReplyTo(String... accounts) {
+        this.replyTo = this.__append_list(this.replyTo, accounts);
+    }
+
+    public String getReplyTo() {
+        return replyTo;
+    }
+
+    public void setReplyTo(String replyTo) {
+        this.replyTo = replyTo;
     }
 
     public boolean hasCharset() {

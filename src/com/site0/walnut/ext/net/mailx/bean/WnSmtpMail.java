@@ -64,6 +64,9 @@ public class WnSmtpMail extends WnMail {
         if (this.hasBcc())
             info.put("bcc", bcc);
 
+        if (this.hasReplyTo())
+            info.put("replyTo", replyTo);
+
         if (this.hasContent()) {
             info.put("content", "<len=" + content.length() + ">");
             info.put("asHtml", this.isAsHtml());
@@ -110,6 +113,9 @@ public class WnSmtpMail extends WnMail {
 
         if (this.hasBcc())
             bcc = WnTmplX.exec(bcc, vars);
+
+        if (this.hasReplyTo())
+            replyTo = WnTmplX.exec(replyTo, vars);
 
         if (this.hasContent())
             content = WnTmplX.exec(content, vars);

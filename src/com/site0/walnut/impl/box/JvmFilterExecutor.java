@@ -70,6 +70,10 @@ public abstract class JvmFilterExecutor<C extends JvmFilterContext, T extends Jv
                 String key = nm.substring(myName.length() + 1).toLowerCase();
                 T hdl = (T) mi.born();
                 hdls.put(key, hdl);
+                // 同时支持用连字符访问下划线命名的过滤器，譬如 @reply-to 对应 mailx_reply_to
+                if (key.indexOf('_') >= 0) {
+                    hdls.put(key.replace('_', '-'), hdl);
+                }
             }
         }
     }

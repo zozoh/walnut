@@ -1,6 +1,7 @@
 package com.site0.walnut.ext.net.mailx.impl;
 
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -27,6 +28,9 @@ import org.simplejavamail.api.mailer.config.Pkcs12Config;
 import org.simplejavamail.email.EmailBuilder;
 import org.simplejavamail.mailer.MailerBuilder;
 
+import jakarta.mail.Address;
+import jakarta.mail.internet.InternetAddress;
+
 public class WnMailPosting {
 
     // private static final Log log = Wlog.getCMD();
@@ -46,6 +50,35 @@ public class WnMailPosting {
     }
 
     public WebException send(MailxSmtpConfig smtp, WnSmtpMail mail) {
+        Email mo = this.buildEmail(smtp, mail);
+
+        //
+        // 搞定，发送
+        //
+        Mailer mailer = MailerBuilder
+            .withSMTPServer(smtp.getHost(),
+                            smtp.getPort(),
+                            smtp.getAccount(),
+                            smtp.getPassword())
+            .withTransportStrategy(smtp.getStrategy())
+            .buildMailer();
+        CompletableFuture<Void> re = mailer.sendMail(mo);
+
+        // 同步等待发送结果
+        try {
+            re.get();
+            return null; // 没有错误
+        }
+        catch (Exception e) {
+            return Er.wrap(e);
+        }
+    }
+
+    /**
+     * 根据 SMTP 配置和邮件上下文构造 simple-java-mail 的 Email 对象。
+     * 不真正发信，便于单测校验邮件头。
+     */
+    public Email buildEmail(MailxSmtpConfig smtp, WnSmtpMail mail) {
         // 小防守一把
         if (!smtp.hasAccount()) {
             throw Er.create("e.mailx.smtp.WithoutAccount");
@@ -60,6 +93,10 @@ public class WnMailPosting {
         }
         if (smtp.hasMailBcc()) {
             mail.addBcc(smtp.getMailBcc());
+        }
+        // 命令 @reply-to 优先；未提供时使用通道配置 smtp.replyTo
+        if (!mail.hasReplyTo() && smtp.hasReplyTo()) {
+            mail.setReplyTo(smtp.getReplyTo());
         }
 
         // 检查一下
@@ -89,6 +126,10 @@ public class WnMailPosting {
         }
         if (mail.hasBcc()) {
             builder.bcc(mail.getBcc().trim());
+        }
+        // reply-to
+        if (mail.hasReplyTo()) {
+            this.applyReplyTo(builder, mail.getReplyTo());
         }
 
         // subject
@@ -179,27 +220,146 @@ public class WnMailPosting {
             }
         }
 
-        //
-        // 搞定，发送
-        //
-        Mailer mailer = MailerBuilder
-            .withSMTPServer(smtp.getHost(),
-                            smtp.getPort(),
-                            smtp.getAccount(),
-                            smtp.getPassword())
-            .withTransportStrategy(smtp.getStrategy())
-            .buildMailer();
-        Email mo = builder.buildEmail();
-        CompletableFuture<Void> re = mailer.sendMail(mo);
+        return builder.buildEmail();
+    }
 
-        // 同步等待发送结果
+    private void applyReplyTo(EmailPopulatingBuilder builder, String replyTo) {
+        List<InternetAddress> addrs = this.parseReplyTo(replyTo);
+        if (addrs.isEmpty()) {
+            return;
+        }
+
+        // simple-java-mail 7.5.2 只支持单个 Reply-To 收件人
+        if (addrs.size() == 1) {
+            InternetAddress addr = addrs.get(0);
+            String name = addr.getPersonal();
+            if (Ws.isBlank(name)) {
+                builder.withReplyTo(addr.getAddress());
+            } else {
+                builder.withReplyTo(name, addr.getAddress());
+            }
+            return;
+        }
+
+        // 多个 Reply-To 地址直接写入 Reply-To 头
+        Address[] arr = addrs.toArray(new Address[addrs.size()]);
+        builder.withHeader("Reply-To", InternetAddress.toString(arr));
+    }
+
+    private List<InternetAddress> parseReplyTo(String replyTo) {
+        List<InternetAddress> list = new ArrayList<>();
+        if (Ws.isBlank(replyTo)) {
+            return list;
+        }
+        for (String token : this.splitAddressList(replyTo)) {
+            InternetAddress addr = this.parseOneAddress(token);
+            if (null != addr) {
+                list.add(addr);
+            }
+        }
+        return list;
+    }
+
+    private List<String> splitAddressList(String raw) {
+        List<String> list = new ArrayList<>();
+        StringBuilder sb = new StringBuilder();
+        int angle = 0;
+        char quote = 0;
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (quote != 0) {
+                sb.append(c);
+                if (c == '\\' && i + 1 < raw.length()) {
+                    sb.append(raw.charAt(++i));
+                } else if (c == quote) {
+                    quote = 0;
+                }
+                continue;
+            }
+            if (c == '"') {
+                quote = c;
+                sb.append(c);
+                continue;
+            }
+            if (c == '<') {
+                angle++;
+            } else if (c == '>' && angle > 0) {
+                angle--;
+            }
+            if ((c == ';' || c == ',') && angle == 0) {
+                this.addAddressToken(list, sb.toString());
+                sb.setLength(0);
+            } else {
+                sb.append(c);
+            }
+        }
+        this.addAddressToken(list, sb.toString());
+        return list;
+    }
+
+    private void addAddressToken(List<String> list, String token) {
+        String s = token.trim();
+        if (!Ws.isBlank(s)) {
+            list.add(s);
+        }
+    }
+
+    private InternetAddress parseOneAddress(String token) {
+        String s = token.trim();
+        if (Ws.isBlank(s)) {
+            return null;
+        }
         try {
-            re.get();
-            return null; // 没有错误
+            return this.__parseOneAddress(s);
         }
         catch (Exception e) {
-            return Er.wrap(e);
+            throw Er.wrap(e);
         }
+    }
+
+    private InternetAddress __parseOneAddress(String s) throws Exception {
+        // 支持 <显示名=地址> / <地址=显示名>，与 WnMimeMail 的地址表示对齐
+        if (s.startsWith("<") && s.endsWith(">")) {
+            String inner = s.substring(1, s.length() - 1).trim();
+            int pos = inner.indexOf('=');
+            if (pos > 0) {
+                return this.__parseAddrNamePair(inner.substring(0, pos),
+                                                inner.substring(pos + 1));
+            }
+            s = inner;
+        }
+        // 支持地址=显示名，譬如 reply@example.com=客服
+        else {
+            int pos = s.indexOf('=');
+            if (pos > 0 && pos < s.length() - 1 && s.indexOf('=', pos + 1) < 0) {
+                String left = s.substring(0, pos).trim();
+                String right = s.substring(pos + 1).trim();
+                if (left.indexOf('@') > 0 && right.indexOf('@') < 0) {
+                    return new InternetAddress(left, right, "UTF-8");
+                }
+            }
+        }
+        // 标准 RFC 地址，譬如 显示名 <reply@example.com>
+        InternetAddress[] arr = InternetAddress.parse(s, false);
+        if (null == arr || arr.length == 0) {
+            return null;
+        }
+        return arr[0];
+    }
+
+    private InternetAddress __parseAddrNamePair(String left, String right) throws Exception {
+        left = left.trim();
+        right = right.trim();
+        boolean leftIsMail = left.indexOf('@') > 0;
+        boolean rightIsMail = right.indexOf('@') > 0;
+        // 优先按 显示名=邮箱 解释；若只有左边像邮箱，则为 邮箱=显示名
+        if (leftIsMail && !rightIsMail) {
+            return new InternetAddress(left, right, "UTF-8");
+        }
+        if (rightIsMail) {
+            return new InternetAddress(right, left, "UTF-8");
+        }
+        return new InternetAddress(left, false);
     }
 
 }

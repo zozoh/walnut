@@ -59,6 +59,11 @@ public class MailxSmtpConfig {
      */
     private String[] mailBcc;
 
+    /**
+     * 发信时，默认的 Reply-To 地址；命令 @reply-to 未指定时使用
+     */
+    private String replyTo;
+
     public String getHost() {
         return host;
     }
@@ -170,6 +175,18 @@ public class MailxSmtpConfig {
 
     public void setMailBcc(String[] mailBcc) {
         this.mailBcc = mailBcc;
+    }
+
+    public boolean hasReplyTo() {
+        return !Ws.isBlank(replyTo);
+    }
+
+    public String getReplyTo() {
+        return replyTo;
+    }
+
+    public void setReplyTo(String replyTo) {
+        this.replyTo = replyTo;
     }
 
 }
