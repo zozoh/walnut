@@ -37,6 +37,18 @@ import com.site0.walnut.util.tmpl.ele.TmplStringEle;
  * <li><b>string</b>: %s 格式化字符串。或者 (string::A=Apple,B=Banana,C=Cherry) 表映射数据
  * <li><b>json<b> : cqn 输出一段 JSON 文本,c紧凑，q输出引号,n忽略null
  * </ul>
+ * string 占位符还支持以 <code>;</code> 分隔的管道处理器，按声明顺序执行，例如：
+ * <ul>
+ * <li><b>@trim</b>: 去掉首尾空白
+ * <li><b>@html</b>: HTML 转义（<code>&amp; &lt; &gt; " '</code>），换行转为 <code>&lt;br&gt;</code>
+ * <li><b>@replace'正则','替换'</b>: 正则替换
+ * <li><b>@sub=from/to</b>: 截取子串
+ * <li><b>@fs=长度.精度</b>: 限制浮点数长度和精度
+ * <li><b>:A=Apple,B=Banana</b>: 字符串映射
+ * <li><b>upper/lower/camel/kebab/snake</b>: 大小写转换
+ * </ul>
+ * 例如 <code>${s&lt;:@trim;@html&gt;}</code>、<code>${s&lt;string:@html&gt;?A &amp; B}</code>。
+ * <p/>
  * <p/>
  * 如果没有声明类型，则当做 "string"
  * <p/>

@@ -48,6 +48,29 @@ tmpl [-showkeys] @load [来源] @vars [变量JSON] @render
 e.tmpl.value.invalid : Template[${Weight<double:0.###>?}] key[Weight] value[13..5] cannot be converted to double
 ```
 
+## 字符串占位符处理器
+
+String 占位符支持在 `<:...>` 中用 `;` 分隔多个处理器，按声明顺序依次执行：
+
+```bash
+@trim                    # 去掉首尾空白
+@html                    # HTML 转义（& < > " '），并把换行转为 <br>
+@replace'正则','替换'     # 正则替换
+@sub=from/to             # 截取子串
+@fs=长度.精度            # 限制浮点数长度和精度
+:A=Apple,B=Banana        # 字符串映射
+upper/lower/camel/kebab/snake  # 大小写转换
+```
+
+`@html` 会先把 `&`、`<`、`>`、`"`、`'` 分别转为 `&amp;`、`&lt;`、`&gt;`、`&quot;`、`&#39;`，再把 `\r\n` / `\r` 统一为 `\n` 并转为 `<br>`。占位符缺失走默认值时，默认值同样会经过处理器：
+
+```bash
+# 上下文 s = "  <b>hi</b>  "，输出 "&lt;b&gt;hi&lt;/b&gt;"
+${s<:@trim;@html>}
+# x 缺失，使用默认值并转义，输出 "A &amp; B"
+${x<string:@html>?A & B}
+```
+
 # 示例
 
 ```bash

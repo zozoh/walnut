@@ -48,6 +48,43 @@ public class WnTmplTest {
     }
 
     @Test
+    public void test_string_html_escape() {
+        NutMap context = new NutMap().setv("s", "A & B < C > D \"E\" 'F'");
+        assertEquals("A &amp; B &lt; C &gt; D &quot;E&quot; &#39;F&#39;",
+                     WnTmpl.exec("${s<string:@html>}", context));
+        assertEquals("A &amp; B &lt; C &gt; D &quot;E&quot; &#39;F&#39;",
+                     WnTmpl.exec("${s<:@html>}", context));
+    }
+
+    @Test
+    public void test_string_html_newline() {
+        assertEquals("a<br>b",
+                     WnTmpl.exec("${s<string:@html>}", new NutMap().setv("s", "a\nb")));
+        assertEquals("a<br>b",
+                     WnTmpl.exec("${s<string:@html>}", new NutMap().setv("s", "a\r\nb")));
+        assertEquals("a<br>b",
+                     WnTmpl.exec("${s<string:@html>}", new NutMap().setv("s", "a\rb")));
+    }
+
+    @Test
+    public void test_string_html_dft() {
+        assertEquals("A &amp; B", WnTmpl.exec("${x<string:@html>?A & B}", null));
+        assertEquals("Please see the attached documents.",
+                     WnTmpl.exec("${noti_content<string:@html>?Please see the attached documents.}",
+                                 null));
+    }
+
+    @Test
+    public void test_string_html_with_other_filter() {
+        NutMap context = new NutMap().setv("s", "  <b>hi</b> & \"you\"  ");
+        assertEquals("&lt;b&gt;hi&lt;/b&gt; &amp; &quot;you&quot;",
+                     WnTmpl.exec("${s<:@trim;@html>}", context));
+        // 按声明顺序执行：先 @replace 再 @html，& 已被替换成 AND，不会被转义
+        assertEquals("A AND B", WnTmpl.exec("${s<:@replace'&','AND';@html>}",
+                                            new NutMap().setv("s", "A & B")));
+    }
+
+    @Test
     public void test_customized_a() {
         assertEquals("A100C",
                      WnTmpl.exec("A@<b(int)?89>C", "@", "<", ">", Wlang.map("b:100"), true));

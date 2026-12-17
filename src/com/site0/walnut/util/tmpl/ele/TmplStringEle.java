@@ -19,6 +19,18 @@ import com.site0.walnut.util.Ws;
  * ${path<:@trim;@replace'/','-';@replace'~';:0=A,1=B>}
  * </pre>
  * 
+ * 支持的处理器：
+ * <ul>
+ * <li><code>@trim</code> 去掉首尾空白
+ * <li><code>@html</code> HTML 转义（&amp; &lt; &gt; " '），并把换行转为 <code>&lt;br&gt;</code>
+ * <li><code>@replace'正则','替换'</code> 正则替换
+ * <li><code>@sub=from/to</code> 截取子串
+ * <li><code>@fs=长度.精度</code> 限制浮点数长度和精度
+ * <li><code>:A=Apple,B=Banana</code> 字符串映射
+ * <li><code>upper</code> / <code>lower</code> / <code>camel</code> / <code>kebab</code> / <code>snake</code> 大小写转换
+ * </ul>
+ * 多个处理器用 <code>;</code> 分隔，按声明顺序依次执行。
+ * 
  * @author zozoh(zozohtnt@gmail.com)
  */
 public class TmplStringEle extends TmplDynamicEle {
@@ -47,6 +59,10 @@ public class TmplStringEle extends TmplDynamicEle {
             // 截取空白
             if (s.equals("@trim")) {
                 convertors.add(new StrTrimConvertor());
+            }
+            // HTML 转义 + 换行转 <br>
+            else if (s.equals("@html")) {
+                convertors.add(new StrHtmlConvertor());
             }
             // 截取字符串
             else if (s.startsWith("@sub=")) {
