@@ -12,6 +12,7 @@
  * 没有稳定的「只断连不杀进程」语义，硬退出最确定，且不拖慢每条命令。
  */
 import fs from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -19,7 +20,7 @@ import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
-const VERSION = "0.1.0";
+const VERSION = "0.1.1";
 const EXIT_OK = 0;
 const EXIT_ENV = 2;
 const EXIT_FAIL = 3;
@@ -29,6 +30,12 @@ const MAX_TIMEOUT_MS = 600_000;
 
 const require = createRequire(import.meta.url);
 const DRIVER_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+// serve 模式：一个 node 进程承载整个 at-run 的 UI 动作；
+// 页面/浏览器/登录会话跨 case 复用，close 命令不再销毁浏览器（run 结束 shutdown 统一清）。
+let SERVE = false;
+const SERVE_STATE = { handle: null, page: null };
+const SERVE_BROWSERS = new Map();
 
 // 懒加载：driver 会被单独拷贝成 at-runtime-ui-driver.mjs，且 version 子命令不需要 playwright。
 let chromium = null;
@@ -429,12 +436,18 @@ async function freePort() {
 // ---------------------------------------------------------------- CDP
 
 async function connectCdp(endpoint, timeoutMs) {
+  if (SERVE) {
+    const cached = SERVE_BROWSERS.get(endpoint);
+    if (cached && cached.isConnected?.()) return cached;
+  }
   // Chrome 打印 DevTools 端口之后还要一小会儿才真正接受 WS 连接，
   // 在受限环境下这个窗口更明显；最多重试 5 次。
   let last = null;
   for (let i = 0; i < 5; i++) {
     try {
-      return await getChromium().connectOverCDP(endpoint, { timeout: Math.max(1000, Math.floor(timeoutMs)) });
+      const browser = await getChromium().connectOverCDP(endpoint, { timeout: Math.max(1000, Math.floor(timeoutMs)) });
+      if (SERVE) SERVE_BROWSERS.set(endpoint, browser);
+      return browser;
     } catch (e) {
       last = e;
       log(`connectOverCDP 第 ${i + 1} 次失败: ${short(e)}`);
@@ -575,6 +588,23 @@ async function withPage(payload, defaultTimeoutMs, fn) {
 }
 
 async function gotoPage(page, url, timeout, waitUntil) {
+  if (SERVE) {
+    let sameOrigin = false;
+    try {
+      sameOrigin = new URL(page.url()).origin === new URL(url).origin;
+    } catch {
+      sameOrigin = false;
+    }
+    if (sameOrigin && page.url() && page.url() !== "about:blank") {
+      // 同源 SPA 路由：不重新加载整个前端，省掉 Vite dev 全量模块加载。
+      await page.evaluate(async (u) => {
+        history.pushState({}, "", u);
+        window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      }, url);
+      return { status: () => 200 };
+    }
+  }
   try {
     return await page.goto(url, { waitUntil: waitUntil || "load", timeout });
   } catch (e) {
@@ -935,6 +965,132 @@ async function cmdVersion() {
   };
 }
 
+// ---------------------------------------------------------------- serve 模式
+
+async function serverOpen(payload) {
+  if (SERVE_STATE.handle && SERVE_STATE.page && !SERVE_STATE.page.isClosed()) {
+    const page = SERVE_STATE.page;
+    const limit = timeoutOf(payload, OPEN_TIMEOUT_MS);
+    const deadline = Date.now() + limit;
+    const vp = normalizeViewport(payload.viewport);
+    if (vp) {
+      try {
+        await page.setViewportSize(vp);
+      } catch (e) {
+        log(`setViewportSize 失败（忽略）: ${short(e)}`);
+      }
+    }
+    if (payload.url !== undefined && payload.url !== null) {
+      await gotoPage(page, String(payload.url), remaining(deadline), payload.waitUntil);
+    }
+    const info = await pageInfo(page);
+    return { ok: true, handle: SERVE_STATE.handle, reused: true, ...info };
+  }
+  const result = await cmdOpen(payload);
+  SERVE_STATE.handle = result.handle;
+  try {
+    const browser = await connectCdp(result.handle.endpoint, 5000);
+    SERVE_STATE.page = await findPage(browser, result.handle.targetId);
+  } catch (e) {
+    log(`记录 serve 页面失败（忽略）: ${short(e)}`);
+  }
+  return result;
+}
+
+async function serverShutdown() {
+  const h = SERVE_STATE.handle;
+  SERVE_STATE.handle = null;
+  SERVE_STATE.page = null;
+  if (h) {
+    try {
+      await cmdClose({ handle: h });
+    } catch (e) {
+      log(`shutdown 关闭浏览器失败: ${short(e)}`);
+    }
+  }
+  for (const browser of SERVE_BROWSERS.values()) {
+    try {
+      await browser.close();
+    } catch {
+      /* ignore */
+    }
+  }
+  SERVE_BROWSERS.clear();
+  return { ok: true, closed: true };
+}
+
+function startServer(payload) {
+  const port = Number(payload?.port ?? 0);
+  const server = http.createServer((req, res) => {
+    let raw = "";
+    req.on("data", (c) => {
+      raw += c;
+    });
+    req.on("end", async () => {
+      let body;
+      try {
+        body = JSON.parse(raw || "{}");
+      } catch (e) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: `载荷不是合法 JSON: ${short(e)}`, kind: "fail" }));
+        return;
+      }
+      const op = body?.op;
+      const p = body?.payload && typeof body.payload === "object" ? body.payload : {};
+      try {
+        let result;
+        if (op === "close") {
+          const h = SERVE_STATE.handle;
+          result = {
+            ok: true,
+            closed: true,
+            reused: true,
+            pid: h?.pid ?? null,
+            pageClosed: false,
+            killed: false,
+            exited: null,
+            cleaned: false,
+            userDataDir: h?.userDataDir ?? null,
+          };
+        } else if (op === "shutdown") {
+          result = await serverShutdown();
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(result));
+          server.close(() => {});
+          setTimeout(() => process.exit(0), 100);
+          return;
+        } else if (op === "open") {
+          result = await serverOpen(p);
+        } else {
+          const handler = COMMANDS[op];
+          if (!handler) throw failErr(`未知子命令: ${op}`);
+          result = await handler(p);
+        }
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ...result, ok: true }));
+      } catch (e) {
+        const kind = e instanceof DriverError ? e.kind : "fail";
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: short(e), kind }));
+      }
+    });
+  });
+  server.on("error", (e) => {
+    log(`serve server 错误: ${short(e)}`);
+    process.exit(EXIT_ENV);
+  });
+  server.listen(port, "127.0.0.1", () => {
+    const addr = server.address();
+    const line = JSON.stringify({ ok: true, port: addr.port, pid: process.pid });
+    try {
+      fs.writeSync(1, line + "\n");
+    } catch {
+      /* ignore */
+    }
+    log(`serve listening 127.0.0.1:${addr.port} pid=${process.pid}`);
+  });
+}
+
 const COMMANDS = {
   open: cmdOpen,
   goto: cmdGoto,
@@ -959,6 +1115,12 @@ async function main() {
   }
 
   const parsed = parseArgv(argv);
+  if (parsed.cmd === "serve") {
+    SERVE = true;
+    const payload = await loadPayload(parsed);
+    startServer(payload);
+    return;
+  }
   const handler = COMMANDS[parsed.cmd];
   if (!handler) {
     throw failErr(`未知子命令: ${parsed.cmd}（可用: ${Object.keys(COMMANDS).join(" ")}）`);
