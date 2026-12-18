@@ -12,7 +12,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 import org.apache.sshd.common.util.io.LimitInputStream;
-import org.nutz.http.Http;
+import org.eclipse.jetty.http.HttpStatus;
 
 import org.nutz.lang.Streams;
 import org.nutz.lang.util.NutMap;
@@ -319,7 +319,10 @@ public class WnHttpResponseWriter {
             OutputStreamWriter w = new OutputStreamWriter(ops);
 
             // 首先的状态行
-            String status_text = Http.getStatusText(status, "FUCK");
+            String status_text = HttpStatus.getMessage(status);
+            if (null == status_text) {
+                status_text = "FUCK";
+            }
             w.write(String.format("HTTP/1.1 %d %s\n", status, status_text));
 
             // 输出Header
