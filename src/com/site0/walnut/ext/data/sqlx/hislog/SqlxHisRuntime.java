@@ -19,7 +19,6 @@ import com.site0.walnut.ext.data.sqlx.tmpl.SqlParam;
 import com.site0.walnut.ext.data.sqlx.tmpl.WnSqlTmpl;
 import com.site0.walnut.ext.data.sqlx.util.Sqlx;
 import com.site0.walnut.ext.sys.sql.WnDaoAuth;
-import com.site0.walnut.ext.sys.sql.WnDaos;
 import com.site0.walnut.impl.box.WnSystem;
 import com.site0.walnut.util.Wlog;
 import com.site0.walnut.util.Ws;
@@ -159,7 +158,7 @@ public class SqlxHisRuntime {
         Connection conn = null;
         try {
             if (!useSelftDao) {
-                WnDaoAuth auth = WnDaos.loadAuth(sys, ta.getDao());
+                WnDaoAuth auth = WnDaoAuth.loadAuth(sys, ta.getDao());
                 conn = fc.getConnectionBy(auth, 1, false);
             } else {
                 conn = fc.getConnection();

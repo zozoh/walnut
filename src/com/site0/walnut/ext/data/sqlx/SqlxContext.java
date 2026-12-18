@@ -26,7 +26,7 @@ import com.site0.walnut.ext.data.sqlx.processor.ExecProcessor;
 import com.site0.walnut.ext.data.sqlx.processor.QueryProcessor;
 import com.site0.walnut.ext.data.sqlx.processor.SqlExecResult;
 import com.site0.walnut.ext.sys.sql.WnDaoAuth;
-import com.site0.walnut.ext.sys.sql.WnDaos;
+import com.site0.walnut.ext.sys.sql.WnDataSource;
 import com.site0.walnut.impl.box.JvmFilterContext;
 import com.site0.walnut.impl.box.WnSystem;
 import com.site0.walnut.util.Wlang;
@@ -120,7 +120,7 @@ public class SqlxContext extends JvmFilterContext {
     }
 
     public void loadAuth(WnSystem sys, String daoName) {
-        this.auth = WnDaos.loadAuth(sys, daoName);
+        this.auth = WnDaoAuth.loadAuth(sys, daoName);
     }
 
     public void setup(WnSystem sys) {
@@ -508,7 +508,7 @@ public class SqlxContext extends JvmFilterContext {
         if (null == auth) {
             throw Er.create("e.cmd.sqlx.conn.noAuth");
         }
-        DataSource ds = WnDaos.getDataSource(auth);
+        DataSource ds = WnDataSource.getDataSource(auth);
         Connection re = ds.getConnection();
         if (this.hasTransLevel()) {
             if (transLevel > 0) {

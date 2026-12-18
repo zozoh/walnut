@@ -1,14 +1,32 @@
 package com.site0.walnut.util;
 
-import org.nutz.dao.pager.Pager;
+import java.io.Serializable;
+
+import org.nutz.lang.util.PageInfo;
+import org.nutz.log.Log;
+import org.nutz.log.Logs;
 
 import com.site0.walnut.api.io.WnIo;
 import com.site0.walnut.api.io.WnQuery;
 import com.site0.walnut.impl.box.WnSystem;
 
-public class WnPager extends Pager {
+public class WnPager implements PageInfo, Serializable {
 
     private static final long serialVersionUID = 1L;
+
+    private static final Log log = Logs.get();
+
+    public static int DEFAULT_PAGE_SIZE = 20;
+
+    public static int MAX_FETCH_SIZE = 200;
+
+    private int pageNumber = 1;
+
+    private int pageSize = DEFAULT_PAGE_SIZE;
+
+    private int pageCount;
+
+    private int recordCount;
 
     public int skip;
     public int limit;
@@ -22,12 +40,6 @@ public class WnPager extends Pager {
     public WnPager() {
         this.sum_count = -1;
         this.sum_page = -1;
-    }
-
-    public WnPager(Pager pg) {
-        this(pg.getPageSize(), pg.getOffset());
-        this.countPage = true;
-        this.setSumCount(pg.getRecordCount());
     }
 
     public WnPager(int limit, int skip) {
@@ -123,5 +135,82 @@ public class WnPager extends Pager {
 
     public int getPageSize() {
         return limit;
+    }
+
+    public WnPager resetPageCount() {
+        pageCount = -1;
+        return this;
+    }
+
+    @Override
+    public int getPageCount() {
+        if (pageCount < 0) {
+            pageCount = (int) Math.ceil((double) recordCount / pageSize);
+        }
+        return pageCount;
+    }
+
+    @Override
+    public int getPageNumber() {
+        return pageNumber;
+    }
+
+    @Override
+    public int getRecordCount() {
+        return recordCount;
+    }
+
+    @Override
+    public WnPager setPageNumber(int pn) {
+        if (1 > pn && log.isInfoEnabled()) {
+            log.infof("PageNumber shall start at 1, but input is %d, that mean pager is disable", pn);
+        }
+        pageNumber = pn;
+        return this;
+    }
+
+    @Override
+    public WnPager setPageSize(int pageSize) {
+        this.pageSize = (pageSize > 0 ? pageSize : DEFAULT_PAGE_SIZE);
+        return resetPageCount();
+    }
+
+    @Override
+    public WnPager setRecordCount(int recordCount) {
+        this.recordCount = recordCount > 0 ? recordCount : 0;
+        this.pageCount = (int) Math.ceil((double) recordCount / pageSize);
+        return this;
+    }
+
+    @Override
+    public String toString() {
+        return String.format("size: %d, total: %d, page: %d/%d",
+                             pageSize,
+                             recordCount,
+                             pageNumber,
+                             this.getPageCount());
+    }
+
+    @Override
+    public boolean isFirst() {
+        return pageNumber == 1;
+    }
+
+    @Override
+    public boolean isLast() {
+        if (pageCount == 0) {
+            return true;
+        }
+        return pageNumber == pageCount;
+    }
+
+    @Override
+    public boolean hasNext() {
+        return !isLast();
+    }
+
+    @Override
+    public boolean hasPrevious() {
+        return !isFirst();
     }
 }

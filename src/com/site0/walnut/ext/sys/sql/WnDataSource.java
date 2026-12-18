@@ -4,11 +4,51 @@ import java.io.PrintWriter;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.logging.Logger;
 
 import javax.sql.DataSource;
 
+import com.alibaba.druid.pool.DruidDataSource;
+import com.site0.walnut.log.WnLog;
+import com.site0.walnut.util.Wlog;
+
 public class WnDataSource implements DataSource {
+
+    private static final WnLog log = Wlog.getCMD();
+
+    private static Map<String, DataSource> dataSources = new HashMap<>();
+
+    public static DataSource getDataSource(WnDaoAuth info) {
+        String key = info.toKey();
+        DataSource ds = dataSources.get(key);
+        if (null == ds) {
+            synchronized (WnDataSource.class) {
+                ds = __get_or_create_datasource(info, key);
+            }
+        }
+        return ds;
+    }
+
+    public static DataSource __get_or_create_datasource(WnDaoAuth info, String key) {
+        DataSource ds = dataSources.get(key);
+        if (null == ds) {
+            if (log.isDebugEnabled()) {
+                log.debugf("setup datasource: %s", key);
+            }
+            DruidDataSource dataSource = new DruidDataSource();
+            dataSource.setUrl(info.getUrl());
+            dataSource.setUsername(info.getUsername());
+            dataSource.setPassword(info.getPassword());
+            dataSource.setMaxActive(info.getMaxActive());
+            dataSource.setMaxWait(info.getMaxWait());
+            dataSource.setTestWhileIdle(info.isTestWhileIdle());
+            ds = new WnDataSource(dataSource);
+            dataSources.put(key, ds);
+        }
+        return ds;
+    }
 
     private DataSource ds;
 

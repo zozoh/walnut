@@ -12,7 +12,6 @@ import com.site0.walnut.core.mapping.support.SqlIoArgs;
 import com.site0.walnut.ext.data.sqlx.loader.SqlHolder;
 import com.site0.walnut.ext.data.sqlx.util.Sqlx;
 import com.site0.walnut.ext.sys.sql.WnDaoAuth;
-import com.site0.walnut.ext.sys.sql.WnDaos;
 import com.site0.walnut.util.Wn;
 
 public class SqlIndexerFactory implements WnIndexerFactory {
@@ -37,7 +36,7 @@ public class SqlIndexerFactory implements WnIndexerFactory {
 
         // 读取数据源的配置信息
         NutBean vars = Wn.getVarsByObj(oHome);
-        WnDaoAuth auth = WnDaos.loadAuth(io, _args.daoName, vars);
+        WnDaoAuth auth = WnDaoAuth.loadAuth(io, _args.daoName, vars);
 
         // 获取 SQL 模板管理器
         SqlHolder sqls = Sqlx.getSqlHolderByPath(io, vars, null);

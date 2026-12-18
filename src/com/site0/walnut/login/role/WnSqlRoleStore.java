@@ -26,7 +26,6 @@ import com.site0.walnut.ext.data.sqlx.util.SqlBatchAtom;
 import com.site0.walnut.ext.data.sqlx.util.SqlGetter;
 import com.site0.walnut.ext.data.sqlx.util.Sqlx;
 import com.site0.walnut.ext.sys.sql.WnDaoAuth;
-import com.site0.walnut.ext.sys.sql.WnDaos;
 import com.site0.walnut.login.WnLoginRoleOptions;
 import com.site0.walnut.util.Wlang;
 import com.site0.walnut.util.Wlog;
@@ -65,7 +64,7 @@ public class WnSqlRoleStore extends AbstractWnRoleStore {
 
         // 数据源
         String daoName = Ws.sBlank(options.daoName, "default");
-        this.auth = WnDaos.loadAuth(io, daoName, sessionVars);
+        this.auth = WnDaoAuth.loadAuth(io, daoName, sessionVars);
 
         // 准备 SQL 管理器
         String path = Ws.sBlank(options.sqlHome, "~/.sqlx");

@@ -99,7 +99,6 @@
         <Logger name="org.nutz" level="warn" additivity="true"/>
         <Logger name="org.nutz.weixin" level="warn" additivity="true"/>
         <Logger name="org.elasticsearch" level="debug" additivity="true"/>
-        <Logger name="org.nutz.dao" level="debug" additivity="true"/>
         
         <!-- 自定义日志记录器 - additivity=false -->
         <Logger name="MAIN" level="info" additivity="false">

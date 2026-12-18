@@ -1,5 +1,11 @@
 package com.site0.walnut.ext.sys.sql;
 
+import org.nutz.lang.util.NutBean;
+
+import com.site0.walnut.api.io.WnIo;
+import com.site0.walnut.api.io.WnObj;
+import com.site0.walnut.impl.box.WnSystem;
+import com.site0.walnut.util.Wn;
 import com.site0.walnut.util.Wlang;
 import com.site0.walnut.util.Ws;
 
@@ -119,6 +125,17 @@ public class WnDaoAuth {
             s += "***";
         }
         return s;
+    }
+
+    public static WnDaoAuth loadAuth(WnIo io, String daoName, NutBean vars) {
+        String ph = "~/.dao/" + daoName + ".dao.json";
+        String aph = Wn.normalizeFullPath(ph, vars);
+        WnObj oDao = io.check(null, aph);
+        return io.readJson(oDao, WnDaoAuth.class);
+    }
+
+    public static WnDaoAuth loadAuth(WnSystem sys, String daoName) {
+        return loadAuth(sys.io, daoName, sys.session.getEnv());
     }
 
 }

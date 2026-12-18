@@ -19,7 +19,7 @@ import com.site0.walnut.ext.data.sqlx.tmpl.WnSqlElementMaker;
 import com.site0.walnut.ext.data.sqlx.tmpl.WnSqlTmpl;
 import com.site0.walnut.ext.data.sqlx.util.Sqlx;
 import com.site0.walnut.ext.sys.sql.WnDaoAuth;
-import com.site0.walnut.ext.sys.sql.WnDaos;
+import com.site0.walnut.ext.sys.sql.WnDataSource;
 import com.site0.walnut.lookup.bean.LookupConfig;
 import com.site0.walnut.util.Wlog;
 
@@ -68,7 +68,7 @@ public class WnSqlLookup extends AbstractLookup {
 
     private List<NutBean> __inner_query(NutBean context, WnSqlTmpl sqlT) {
         // 获取数据库连接
-        DataSource ds = WnDaos.getDataSource(auth);
+        DataSource ds = WnDataSource.getDataSource(auth);
         Connection conn = null;
         try {
             conn = ds.getConnection();

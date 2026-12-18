@@ -29,7 +29,7 @@ import com.site0.walnut.ext.data.sqlx.loader.SqlType;
 import com.site0.walnut.ext.data.sqlx.loader.WnSqlHolder;
 import com.site0.walnut.ext.data.sqlx.tmpl.SqlParam;
 import com.site0.walnut.ext.sys.sql.WnDaoAuth;
-import com.site0.walnut.ext.sys.sql.WnDaos;
+import com.site0.walnut.ext.sys.sql.WnDataSource;
 import com.site0.walnut.impl.box.WnSystem;
 import com.site0.walnut.util.Wn;
 import com.site0.walnut.util.Ws;
@@ -65,7 +65,7 @@ public abstract class Sqlx {
     }
 
     public static <T> T sqlGet(WnDaoAuth auth, SqlGetter<T> callback) {
-        DataSource ds = WnDaos.getDataSource(auth);
+        DataSource ds = WnDataSource.getDataSource(auth);
         Connection conn = null;
         PreparedStatement sta = null;
         ResultSet rs = null;
@@ -95,7 +95,7 @@ public abstract class Sqlx {
     }
 
     public static int sqlRun(WnDaoAuth auth, SqlExecutor callback) {
-        DataSource ds = WnDaos.getDataSource(auth);
+        DataSource ds = WnDataSource.getDataSource(auth);
         Connection conn = null;
         PreparedStatement sta = null;
         try {

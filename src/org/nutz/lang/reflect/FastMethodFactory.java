@@ -5,7 +5,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.concurrent.ConcurrentHashMap;
 
-import org.nutz.aop.DefaultClassDefiner;
 import com.site0.walnut.util.Wlang;
 import org.nutz.log.Log;
 import org.nutz.log.Logs;
@@ -63,8 +62,7 @@ public class FastMethodFactory implements Opcodes {
                                method.getReturnType(),
                                className,
                                descriptor);
-            Class<?> t = DefaultClassDefiner.defaultOne()
-                                            .define(className, buf, klass.getClassLoader());
+            Class<?> t = ReflectTool.defineClass(className, buf, klass.getClassLoader());
             fm = (FastMethod) t.newInstance();
         }
         catch (Throwable e) {
@@ -105,8 +103,7 @@ public class FastMethodFactory implements Opcodes {
                                null,
                                className,
                                descriptor);
-            Class<?> t = DefaultClassDefiner.defaultOne()
-                                            .define(className, buf, klass.getClassLoader());
+            Class<?> t = ReflectTool.defineClass(className, buf, klass.getClassLoader());
             fm = (FastMethod) t.newInstance();
         }
         catch (Throwable e) {

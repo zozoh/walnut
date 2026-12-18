@@ -90,42 +90,6 @@ public class ApiHistory {
         }
 
         // TODO 这里需要将历史记录插入到指定的数据表里
-
-        // 生成服务类
-        // HistoryConfig conf = WnDaos.loadConfig(HistoryConfig.class, io,
-        // oHis, apc.se);
-        // Dao dao = WnDaos.get(conf.getAuth());
-        // HistoryApi api = new WnHistoryService(conf, dao);
-        //
-        // // 看看有木有替换的模板
-        // List<NutMap> hismetas = apc.oApi.getAsList("hismetas", NutMap.class);
-        // NutMap hisUpdate = null;
-        // if (null != hismetas) {
-        // for (NutMap hismeta : hismetas) {
-        // Object test = hismeta.get("test");
-        // AutoMatch am = new AutoMatch(test);
-        // NutMap update = hismeta.getAs("update", NutMap.class);
-        // // 找到了即可
-        // if (am.match(apc.oReq)) {
-        // hisUpdate = update;
-        // break;
-        // }
-        // }
-        // }
-        //
-        // // 循环添加历史记录
-        // for (NutMap hisTmpl : historyList) {
-        // // 补充历史记录
-        // if (null != hisUpdate)
-        // hisTmpl.putAll(hisUpdate);
-        //
-        // // 解析历史记录
-        // NutMap hisre = (NutMap) Wn.explainObj(apc.oReq, hisTmpl);
-        //
-        // // 插入历史记录
-        // HistoryRecord his = Wlang.map2Object(hisre, HistoryRecord.class);
-        // api.add(his);
-        // }
     }
 
 }

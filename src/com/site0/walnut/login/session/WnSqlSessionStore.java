@@ -23,7 +23,6 @@ import com.site0.walnut.ext.data.sqlx.util.SqlAtom;
 import com.site0.walnut.ext.data.sqlx.util.SqlGetter;
 import com.site0.walnut.ext.data.sqlx.util.Sqlx;
 import com.site0.walnut.ext.sys.sql.WnDaoAuth;
-import com.site0.walnut.ext.sys.sql.WnDaos;
 import com.site0.walnut.login.usr.WnLazyUser;
 import com.site0.walnut.login.usr.WnUser;
 import com.site0.walnut.util.Wlang;
@@ -61,7 +60,7 @@ public class WnSqlSessionStore extends AbstractWnSessionStore {
 
         // 数据源
         String daoName = Ws.sBlank(setup.daoName, "default");
-        this.auth = WnDaos.loadAuth(io, daoName, sessionVars);
+        this.auth = WnDaoAuth.loadAuth(io, daoName, sessionVars);
 
         // 准备 SQL 管理器
         this.sqls = Sqlx.getSqlHolderByPath(io, sessionVars, setup.sqlHome);
