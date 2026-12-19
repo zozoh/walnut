@@ -4,7 +4,7 @@ import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
 
-import org.nutz.img.Images;
+import com.site0.walnut.util.image.Images;
 import org.nutz.lang.Stopwatch;
 import com.site0.walnut.util.tmpl.WnTmpl;
 import org.nutz.lang.util.NutBean;

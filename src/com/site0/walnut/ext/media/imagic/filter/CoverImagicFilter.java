@@ -3,7 +3,7 @@ package com.site0.walnut.ext.media.imagic.filter;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 
-import org.nutz.img.Images;
+import com.site0.walnut.util.image.Images;
 import com.site0.walnut.util.Ws;
 import com.site0.walnut.ext.media.imagic.ImagicFilter;
 

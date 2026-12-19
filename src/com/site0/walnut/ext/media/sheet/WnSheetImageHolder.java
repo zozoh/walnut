@@ -3,7 +3,7 @@ package com.site0.walnut.ext.media.sheet;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 
-import org.nutz.img.Images;
+import com.site0.walnut.util.image.Images;
 import com.site0.walnut.api.io.WnIo;
 
 public class WnSheetImageHolder implements SheetImageHolder {

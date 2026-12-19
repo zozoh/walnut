@@ -6,8 +6,8 @@ import java.util.Arrays;
 import java.util.Random;
 import java.util.UUID;
 
-import org.nutz.img.Colors;
-import org.nutz.img.Fonts;
+import com.site0.walnut.util.image.Colors;
+import com.site0.walnut.util.image.Fonts;
 import org.nutz.lang.Strings;
 
 /**

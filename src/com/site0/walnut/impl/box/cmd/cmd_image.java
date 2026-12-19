@@ -3,7 +3,7 @@ package com.site0.walnut.impl.box.cmd;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 
-import org.nutz.img.Images;
+import com.site0.walnut.util.image.Images;
 import org.nutz.json.Json;
 import org.nutz.lang.util.NutMap;
 import com.site0.walnut.api.io.WnObj;
