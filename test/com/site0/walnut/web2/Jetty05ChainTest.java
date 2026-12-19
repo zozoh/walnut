@@ -20,7 +20,10 @@ import org.junit.Test;
 import org.nutz.lang.util.NutMap;
 
 import com.site0.walnut.WnVersion;
+import com.site0.walnut.api.box.WnBox;
+import com.site0.walnut.api.box.WnBoxService;
 import com.site0.walnut.api.box.WnServiceHolder;
+import com.site0.walnut.api.hook.WnHookService;
 import com.site0.walnut.api.io.WnObj;
 import com.site0.walnut.core.bean.WnIoObj;
 import com.site0.walnut.login.session.WnSession;
@@ -159,6 +162,40 @@ public class Jetty05ChainTest {
             assertEquals(302, e.getStatus());
         }
         assertEquals("/", resp.redirectedTo());
+    }
+
+    @Test
+    public void t14_2_session_check_installs_hook_context() {
+        WnHookService hooks = (action, o) -> java.util.Collections.emptyList();
+        WnBoxService boxes = new WnBoxService() {
+            public WnBox get(String boxId) {
+                return null;
+            }
+
+            public WnBox alloc(long timeout) {
+                return null;
+            }
+
+            public void free(WnBox box) {}
+
+            public void shutdown() {}
+        };
+        WnServiceHolder holder = new WnServiceHolder();
+        holder.setHookApi(hooks);
+        holder.setBoxApi(boxes);
+
+        WnMvcContext ctx = new WnMvcFactory().services(holder)
+                                              .newContext(req("GET", "/o/x", null),
+                                                          new MockWnMvcResponse());
+        ctx.setSession(session("app"));
+        try {
+            new SessionCheckFilter(null, true, false).doFilter(ctx);
+            assertNotNull(Wn.WC().getHookContext());
+            assertTrue(Wn.WC().getHookContext().service == hooks);
+        }
+        finally {
+            Wn.WC().setHookContext(null);
+        }
     }
 
     @Test

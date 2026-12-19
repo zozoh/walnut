@@ -1,5 +1,12 @@
 package com.site0.walnut.web2.filter.atpath;
 
+import org.nutz.lang.util.NutMap;
+
+import com.site0.walnut.api.box.WnBoxContext;
+import com.site0.walnut.api.box.WnBoxService;
+import com.site0.walnut.api.box.WnServiceHolder;
+import com.site0.walnut.api.hook.WnHookContext;
+import com.site0.walnut.api.hook.WnHookService;
 import com.site0.walnut.login.session.WnSession;
 import com.site0.walnut.mvc.WnMvcContext;
 import com.site0.walnut.mvc.WnMvcFilter;
@@ -70,6 +77,9 @@ public class SessionCheckFilter implements WnMvcFilter {
         if (null != se) {
             WnContext wc = Wn.WC();
             wc.setSession(se);
+            // 恢复旧 WnCheckSession 的钩子上下文；否则 WnIoHookedWrapper 的
+            // write/create 等钩子会因为 hookContext 为空而整条链被跳过
+            setupHookContext(ctx, se);
             ctx.attrs().put("wn.mvc.filter.session", se.getTicket());
             return;
         }
@@ -80,6 +90,24 @@ public class SessionCheckFilter implements WnMvcFilter {
         }
         ctx.response().sendRedirect("/");
         throw new WnMvcFilterException(302, null, "no session: redirect to /");
+    }
+
+    private void setupHookContext(WnMvcContext ctx, WnSession se) {
+        WnServiceHolder services = ctx.services();
+        if (null == services) {
+            return;
+        }
+        WnHookService hookService = services.getHookApi();
+        WnBoxService boxes = services.getBoxApi();
+        if (null == hookService || null == boxes) {
+            return;
+        }
+        WnBoxContext bc = new WnBoxContext(services, new NutMap());
+        bc.io = ctx.io();
+        bc.session = se;
+        WnHookContext hc = new WnHookContext(boxes, bc);
+        hc.service = hookService;
+        Wn.WC().setHookContext(hc);
     }
 
 }
