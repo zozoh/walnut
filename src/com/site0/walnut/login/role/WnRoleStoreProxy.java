@@ -1,6 +1,6 @@
 package com.site0.walnut.login.role;
 
-import org.nutz.trans.Proton;
+import org.nutz.lang.util.Proton;
 
 import com.site0.walnut.api.io.WnIo;
 import com.site0.walnut.login.usr.WnUser;

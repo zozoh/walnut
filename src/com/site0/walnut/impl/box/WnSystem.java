@@ -9,8 +9,8 @@ import org.nutz.lang.util.NutBean;
 import org.nutz.lang.util.NutMap;
 import com.site0.walnut.log.WnLog;
 import com.site0.walnut.log.WnLogs;
-import org.nutz.trans.Atom;
-import org.nutz.trans.Proton;
+import org.nutz.lang.util.Atom;
+import org.nutz.lang.util.Proton;
 
 import com.site0.walnut.api.WnAuthExecutable;
 import com.site0.walnut.api.box.WnServiceHolder;

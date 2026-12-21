@@ -9,7 +9,7 @@ import com.site0.walnut.util.Ws;
 import org.nutz.lang.stream.VoidInputStream;
 import com.site0.walnut.log.WnLog;
 import com.site0.walnut.util.Wlog;
-import org.nutz.trans.Atom;
+import org.nutz.lang.util.Atom;
 import com.site0.walnut.api.box.WnBoxContext;
 import com.site0.walnut.api.box.WnBoxService;
 import com.site0.walnut.api.box.WnBoxStatus;

@@ -41,15 +41,6 @@ www payafter ${or_id} -site ~/www/onchina -basket
 %END%
 #-------------------------------------
 #
-# `@THING`文件
-#
-#-------------------------------------
-@THING accounts {title:'i18n:oc-tour-posts', icon:'fab-pagelines'} -> /mnt/project/demo/thing/accounts
-{
-  th_auto_select: false
-}
-#-------------------------------------
-#
 # `@API`接口
 #
 #-------------------------------------

@@ -36,19 +36,6 @@
       "overrideContent": true
     },
     {
-      "type": "THING",
-      "properties": {
-        "title": "i18n:oc-tour-posts",
-        "icon": "fab-pagelines"
-      },
-      "path": "accounts",
-      "linkPath": "/mnt/project/demo/thing/accounts",
-      "meta": {
-        "th_auto_select": false
-      },
-      "overrideContent": false
-    },
-    {
       "type": "API",
       "properties": {
         "cross": true,

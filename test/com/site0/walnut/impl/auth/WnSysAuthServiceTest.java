@@ -12,8 +12,8 @@ import com.site0.walnut.log.WnLog;
 import com.site0.walnut.util.Wlang;
 import com.site0.walnut.util.Wlog;
 
-import org.nutz.trans.Atom;
-import org.nutz.trans.Proton;
+import org.nutz.lang.util.Atom;
+import org.nutz.lang.util.Proton;
 import org.nutz.web.WebException;
 import org.nutz.web.Webs.Err;
 

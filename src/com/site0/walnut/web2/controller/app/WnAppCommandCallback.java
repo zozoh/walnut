@@ -6,7 +6,7 @@ import org.nutz.json.Json;
 import org.nutz.json.JsonFormat;
 import com.site0.walnut.util.Ws;
 import org.nutz.lang.util.Callback;
-import org.nutz.trans.Atom;
+import org.nutz.lang.util.Atom;
 import com.site0.walnut.api.box.WnBoxContext;
 import com.site0.walnut.login.session.WnSession;
 import com.site0.walnut.util.Wlang;

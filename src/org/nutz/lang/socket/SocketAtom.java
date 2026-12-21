@@ -11,7 +11,7 @@ import org.nutz.lang.Strings;
 import org.nutz.lang.util.Context;
 import org.nutz.log.Log;
 import org.nutz.log.Logs;
-import org.nutz.trans.Atom;
+import org.nutz.lang.util.Atom;
 
 public class SocketAtom implements Atom {
 

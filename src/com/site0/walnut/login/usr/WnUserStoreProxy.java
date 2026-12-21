@@ -2,7 +2,7 @@ package com.site0.walnut.login.usr;
 
 import java.util.List;
 
-import org.nutz.trans.Proton;
+import org.nutz.lang.util.Proton;
 
 import com.site0.walnut.api.io.WnIo;
 import com.site0.walnut.api.io.WnQuery;

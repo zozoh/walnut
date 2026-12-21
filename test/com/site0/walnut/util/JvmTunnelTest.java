@@ -4,7 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import org.junit.Before;
 import org.junit.Test;
-import org.nutz.trans.Atom;
+import org.nutz.lang.util.Atom;
 
 import com.site0.walnut.api.box.WnTunnel;
 

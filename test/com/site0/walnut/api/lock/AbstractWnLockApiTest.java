@@ -4,7 +4,7 @@ import static org.junit.Assert.*;
 
 import org.junit.Test;
 import com.site0.walnut.util.Wlang;
-import org.nutz.trans.Atom;
+import org.nutz.lang.util.Atom;
 import com.site0.walnut.core.IoCoreTest;
 
 public abstract class AbstractWnLockApiTest extends IoCoreTest {

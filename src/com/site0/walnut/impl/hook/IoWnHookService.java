@@ -3,7 +3,7 @@ package com.site0.walnut.impl.hook;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.nutz.trans.Proton;
+import org.nutz.lang.util.Proton;
 import com.site0.walnut.api.err.Er;
 import com.site0.walnut.api.hook.WnHook;
 import com.site0.walnut.api.hook.WnHookService;

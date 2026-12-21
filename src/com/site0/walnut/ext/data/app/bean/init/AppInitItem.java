@@ -207,10 +207,6 @@ public class AppInitItem {
         return AppInitItemType.FILE == type;
     }
 
-    public boolean isTHING() {
-        return AppInitItemType.THING == type;
-    }
-
     public boolean isAPI() {
         return AppInitItemType.API == type;
     }

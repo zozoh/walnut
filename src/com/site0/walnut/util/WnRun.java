@@ -7,8 +7,8 @@ import org.nutz.lang.Stopwatch;
 import org.nutz.lang.util.Callback;
 import org.nutz.lang.util.NutMap;
 import com.site0.walnut.log.WnLog;
-import org.nutz.trans.Atom;
-import org.nutz.trans.Proton;
+import org.nutz.lang.util.Atom;
+import org.nutz.lang.util.Proton;
 
 import com.site0.walnut.api.box.WnBox;
 import com.site0.walnut.api.box.WnBoxContext;

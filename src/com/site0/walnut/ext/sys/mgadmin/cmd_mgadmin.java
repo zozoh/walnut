@@ -1,6 +1,6 @@
 package com.site0.walnut.ext.sys.mgadmin;
 
-import org.nutz.trans.Atom;
+import org.nutz.lang.util.Atom;
 import com.site0.walnut.api.err.Er;
 import com.site0.walnut.impl.box.JvmHdlExecutor;
 import com.site0.walnut.impl.box.WnSystem;

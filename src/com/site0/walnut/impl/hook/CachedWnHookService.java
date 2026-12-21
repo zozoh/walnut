@@ -6,7 +6,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 
-import org.nutz.trans.Proton;
+import org.nutz.lang.util.Proton;
 import com.site0.walnut.api.err.Er;
 import com.site0.walnut.api.hook.WnHook;
 import com.site0.walnut.api.io.WnIo;

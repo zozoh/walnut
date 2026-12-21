@@ -5,8 +5,8 @@ import java.util.Date;
 import java.util.LinkedList;
 import java.util.List;
 
-import org.nutz.trans.Atom;
-import org.nutz.trans.Proton;
+import org.nutz.lang.util.Atom;
+import org.nutz.lang.util.Proton;
 import com.site0.walnut.api.err.Er;
 import com.site0.walnut.api.io.WnIo;
 import com.site0.walnut.api.io.WnObj;

@@ -27,8 +27,8 @@ import org.nutz.lang.random.R;
 import org.nutz.lang.util.Callback;
 import org.nutz.lang.util.NutBean;
 import org.nutz.lang.util.NutMap;
-import org.nutz.trans.Atom;
-import org.nutz.trans.Proton;
+import org.nutz.lang.util.Atom;
+import org.nutz.lang.util.Proton;
 import org.nutz.web.Webs.Err;
 
 import com.site0.walnut.api.box.WnBoxService;

@@ -1,7 +1,7 @@
 package com.site0.walnut.api.io;
 
-import org.nutz.trans.Atom;
-import org.nutz.trans.Proton;
+import org.nutz.lang.util.Atom;
+import org.nutz.lang.util.Proton;
 
 public interface WnSync {
 

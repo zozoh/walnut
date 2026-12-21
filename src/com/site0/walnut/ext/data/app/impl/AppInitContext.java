@@ -21,7 +21,6 @@ public class AppInitContext {
     static {
         processors.put(AppInitItemType.FILE, new AppInitFileProcessor());
         processors.put(AppInitItemType.DIR, new AppInitDirProcessor());
-        processors.put(AppInitItemType.THING, new AppInitThingProcessor());
         processors.put(AppInitItemType.API, new AppInitApiProcessor());
         processors.put(AppInitItemType.ENV, new AppInitEnvProcessor());
         processors.put(AppInitItemType.HOME, new AppInitHomeProcessor());

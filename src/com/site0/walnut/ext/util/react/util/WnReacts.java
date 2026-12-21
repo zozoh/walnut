@@ -10,10 +10,6 @@ import com.site0.walnut.ext.util.react.action.ReactObjClearAction;
 import com.site0.walnut.ext.util.react.action.ReactObjCreateAction;
 import com.site0.walnut.ext.util.react.action.ReactObjDeleteAction;
 import com.site0.walnut.ext.util.react.action.ReactObjUpdateAction;
-import com.site0.walnut.ext.util.react.action.ReactThingClearAction;
-import com.site0.walnut.ext.util.react.action.ReactThingCreateAction;
-import com.site0.walnut.ext.util.react.action.ReactThingDeleteAction;
-import com.site0.walnut.ext.util.react.action.ReactThingUpdateAction;
 import com.site0.walnut.ext.util.react.bean.ReactAction;
 import com.site0.walnut.ext.util.react.bean.ReactType;
 
@@ -22,10 +18,6 @@ public abstract class WnReacts {
     private static Map<ReactType, ReactActionHandler> actions = new HashMap<>();
 
     static {
-        actions.put(ReactType.thing_create, new ReactThingCreateAction());
-        actions.put(ReactType.thing_update, new ReactThingUpdateAction());
-        actions.put(ReactType.thing_delete, new ReactThingDeleteAction());
-        actions.put(ReactType.thing_clear, new ReactThingClearAction());
         actions.put(ReactType.obj_create, new ReactObjCreateAction());
         actions.put(ReactType.obj_update, new ReactObjUpdateAction());
         actions.put(ReactType.obj_delete, new ReactObjDeleteAction());

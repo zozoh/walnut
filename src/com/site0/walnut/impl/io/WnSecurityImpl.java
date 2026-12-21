@@ -1,7 +1,7 @@
 package com.site0.walnut.impl.io;
 
 import org.nutz.lang.util.NutBean;
-import org.nutz.trans.Proton;
+import org.nutz.lang.util.Proton;
 import com.site0.walnut.api.err.Er;
 import com.site0.walnut.api.io.WnIo;
 import com.site0.walnut.api.io.WnObj;

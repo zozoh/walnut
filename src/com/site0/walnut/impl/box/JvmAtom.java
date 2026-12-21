@@ -5,7 +5,7 @@ import java.util.TimeZone;
 import com.site0.walnut.util.Wlang;
 import org.nutz.lang.Streams;
 import com.site0.walnut.log.WnLog;
-import org.nutz.trans.Atom;
+import org.nutz.lang.util.Atom;
 import com.site0.walnut.api.err.Er;
 import com.site0.walnut.api.hook.WnHookContext;
 import com.site0.walnut.api.io.WnSecurity;

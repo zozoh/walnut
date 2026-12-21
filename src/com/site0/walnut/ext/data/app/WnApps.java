@@ -4,7 +4,7 @@ import java.util.List;
 
 import com.site0.walnut.util.Ws;
 import org.nutz.lang.util.NutMap;
-import org.nutz.trans.Proton;
+import org.nutz.lang.util.Proton;
 import com.site0.walnut.api.err.Er;
 import com.site0.walnut.api.io.WnObj;
 import com.site0.walnut.impl.box.WnSystem;

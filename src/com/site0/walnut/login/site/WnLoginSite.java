@@ -2,7 +2,7 @@ package com.site0.walnut.login.site;
 
 import com.site0.walnut.util.Wfiles;
 import org.nutz.lang.util.NutBean;
-import org.nutz.trans.Proton;
+import org.nutz.lang.util.Proton;
 
 import com.site0.walnut.api.err.Er;
 import com.site0.walnut.api.io.WnIo;

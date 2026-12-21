@@ -7,15 +7,11 @@ import org.nutz.lang.util.NutBean;
 import org.nutz.lang.util.NutMap;
 import com.site0.walnut.api.io.WnObj;
 import com.site0.walnut.api.io.WnQuery;
-import com.site0.walnut.ext.data.thing.WnThingService;
-import com.site0.walnut.ext.data.thing.util.ThQr;
-import com.site0.walnut.ext.data.thing.util.ThQuery;
 import com.site0.walnut.ext.net.mailx.MailxContext;
 import com.site0.walnut.ext.net.mailx.MailxFilter;
 import com.site0.walnut.ext.net.mailx.bean.WnSmtpMail;
 import com.site0.walnut.impl.box.WnSystem;
 import com.site0.walnut.util.Wn;
-import com.site0.walnut.util.WnPager;
 import com.site0.walnut.util.ZParams;
 
 public class mailx_set extends MailxFilter {
@@ -44,29 +40,15 @@ public class mailx_set extends MailxFilter {
             // 如果是目录，且需要二次查询
             if (o.isDIR()) {
                 if (params.has("match")) {
-                    // ThingSet
-                    if (o.isType("thing_set")) {
-                        WnThingService wts = new WnThingService(sys, o);
-                        ThQuery tq = new ThQuery();
-                        tq.qStr = params.getString("match");
-                        tq.wp = new WnPager(1, 0);
-                        tq.autoObj = true;
-                        tq.needContent = params.is("content");
-                        ThQr qr = wts.queryThing(tq);
-                        bean = (NutBean) qr.data;
+                    WnQuery q = Wn.Q.pid(o);
+                    NutMap qmap = params.getMap("match");
+                    q.setAll(qmap);
+                    WnObj of = sys.io.getOne(q);
+                    if (params.is("content") && of.isFILE()) {
+                        String content = sys.io.readText(of);
+                        of.put("content", content);
                     }
-                    // 普通目录
-                    else {
-                        WnQuery q = Wn.Q.pid(o);
-                        NutMap qmap = params.getMap("match");
-                        q.setAll(qmap);
-                        WnObj of = sys.io.getOne(q);
-                        if (params.is("content") && of.isFILE()) {
-                            String content = sys.io.readText(of);
-                            of.put("content", content);
-                        }
-                        bean = of;
-                    }
+                    bean = of;
                 }
                 // 目录的话就直接用了
                 else {
