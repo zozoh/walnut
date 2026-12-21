@@ -357,6 +357,8 @@ public class IoCoreSetup {
             WnObj root = this.getRootNode();
             MimeMap mimes = this.getMimes();
             _globalIndexer = new MongoIndexer(root, mimes, co);
+            // 独立测 indexer 或 BM 时，尚未经过 getRawIo() 装配映射工厂。
+            _globalIndexer.setGetIo(this::getRawIo);
         }
         return _globalIndexer;
     }
