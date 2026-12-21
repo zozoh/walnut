@@ -20,7 +20,7 @@ public class CosVofsBMTest extends AbstractVofsBMTest<COSClient>{
         conf.put("secretKey", setup.getConifg("cos-secret-key"));
         conf.put("bucket", setup.getConifg("cos-bucket"));
         conf.put("region", setup.getConifg("cos-region"));
-        conf.put("prefix", "mnt_home/");
+        conf.put("prefix", "walnut_junit/mnt_home/");
         builder.loadConfig(conf);
         return builder;
     }
