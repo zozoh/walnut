@@ -27,6 +27,9 @@ import com.site0.walnut.api.io.WnQuery;
 import com.site0.walnut.api.io.WnRace;
 import com.site0.walnut.core.bean.WnIoObj;
 import com.site0.walnut.core.io.WnIoSaftyWrapper;
+import com.site0.walnut.login.UserRace;
+import com.site0.walnut.login.role.WnRoleList;
+import com.site0.walnut.login.role.WnRoleLoader;
 import com.site0.walnut.login.session.WnSession;
 import com.site0.walnut.login.session.WnSimpleSession;
 import com.site0.walnut.login.usr.WnSimpleUser;
@@ -373,6 +376,23 @@ public class Jetty08ObjTest {
         assertEquals("0123456789", resp.bodyString());
     }
 
+    @Test
+    public void t20c_content_checks_read_permission_for_each_session() {
+        String path = "/home/tester/main.txt";
+        io.objects.get(path).mode(0400);
+        WnSimpleUser other = auth.addUser("other");
+        WnSimpleSession guest = auth.newSession(other, "other-ticket");
+
+        MockWnMvcResponse owner = dispatch(signed("/o/content").query("str=" + path).build());
+        assertEquals("0123456789", owner.bodyString());
+        MockWnMvcResponse denied = dispatch(req("/o/content")
+            .header("X-Walnut-Ticket", guest.getTicket())
+            .query("str=" + path)
+            .build());
+        assertNotEquals(owner.bodyString(), denied.bodyString());
+        fail(denied, "e.io.forbidden");
+    }
+
     // ------------------------------------------------------------------
     // saveText
     // ------------------------------------------------------------------
@@ -652,6 +672,7 @@ public class Jetty08ObjTest {
         WnSimpleUser addUser(String name) {
             WnSimpleUser user = new WnSimpleUser(name);
             user.setId("id-" + name);
+            user.setUserRace(UserRace.SYS);
             user.setMainGroup(name);
             user.setHomePath("/home/" + name);
             users.put(name, user);
@@ -688,6 +709,16 @@ public class Jetty08ObjTest {
         }
 
         public void touchSession(WnSession se) {}
+
+        @Override
+        public WnRoleLoader roleLoader(WnSession se) {
+            return new WnRoleLoader(null, null) {
+                @Override
+                public WnRoleList getRoles(WnUser user) {
+                    return new WnRoleList(List.of());
+                }
+            };
+        }
     }
 
     private static class FakeIo extends WnIoSaftyWrapper {

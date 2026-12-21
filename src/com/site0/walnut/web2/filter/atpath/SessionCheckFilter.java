@@ -7,6 +7,9 @@ import com.site0.walnut.api.box.WnBoxService;
 import com.site0.walnut.api.box.WnServiceHolder;
 import com.site0.walnut.api.hook.WnHookContext;
 import com.site0.walnut.api.hook.WnHookService;
+import com.site0.walnut.api.io.WnIo;
+import com.site0.walnut.impl.io.WnSecurityImpl;
+import com.site0.walnut.login.WnLoginApi;
 import com.site0.walnut.login.session.WnSession;
 import com.site0.walnut.mvc.WnMvcContext;
 import com.site0.walnut.mvc.WnMvcFilter;
@@ -77,6 +80,12 @@ public class SessionCheckFilter implements WnMvcFilter {
         if (null != se) {
             WnContext wc = Wn.WC();
             wc.setSession(se);
+            // CreateMvcContextFilter 只装了链接解析器。会话确认后，按当前用户校验对象权限。
+            WnIo io = ctx.io();
+            if (null != io) {
+                WnLoginApi login = ctx.services().getLoginApi();
+                wc.setSecurity(new WnSecurityImpl(io, login));
+            }
             // 恢复旧 WnCheckSession 的钩子上下文；否则 WnIoHookedWrapper 的
             // write/create 等钩子会因为 hookContext 为空而整条链被跳过
             setupHookContext(ctx, se);
