@@ -79,3 +79,8 @@ bin/test/
 __pycache__/
 /.workbuddy/*
 /atest/credentials.json
+
+# Linux / macOS 本地安装的 ATEST 工具（Windows 的 .exe 产物入库存档）
+/bin/at-run
+/bin/at-view
+/bin/wn-cli

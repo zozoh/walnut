@@ -1,6 +1,7 @@
 # bin/ — ATEST 工具（MoonBit 编译产物）
 
-这里放 **ATEST v3** 的全部运行产物，来自 `dev-tools/wn-moon` 的 native release 构建：
+这里放 **ATEST v3** 的全部运行产物，来自 `dev-tools/wn-moon` 的 native release 构建。
+下面以 Windows 名为例；Linux / macOS 安装为无后缀的 `at-run`、`at-view`、`wn-cli`（本地安装，不入库，已 ignore）：
 
 | 文件 | 职责 |
 |---|---|
@@ -9,7 +10,7 @@
 | `wn-cli.exe` | 客户端：`login / cmd / obj / …`，供 at-run 子进程调用，也可单独用 |
 | `at-runtime-ui-driver.mjs` | UI 驱动（Node + Playwright）；`at-run` 默认找同目录这一个 |
 
-`at-run.exe` 会优先找**同目录**的 `wn-cli.exe` 与 `at-runtime-ui-driver.mjs`，所以四个文件要放在一起。
+`at-run` 会优先找**同目录**的 `wn-cli` 与 `at-runtime-ui-driver.mjs`，所以四个文件要放在一起。
 
 ## 配置：工作区 `.at/at-config.json`
 
@@ -65,7 +66,7 @@ moon build --target native --release
 node scripts\install-at-runtime.mjs --to ..\..\walnut\bin
 ```
 
-脚本会复制 3 个 exe + `at-runtime-ui-driver.mjs`，不删目标目录其它文件。
+Windows 复制 3 个 `.exe`，Linux / macOS 复制 3 个无后缀可执行文件；再加 `at-runtime-ui-driver.mjs`。脚本不删目标目录其它文件。
 
 构建与测试入口见 `dev-tools/wn-moon/README.md`；不要在这里手改二进制。
 

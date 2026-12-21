@@ -31,7 +31,7 @@
 ## 弃用（不要读、不要改）
 
 `thing` 全系列、`600.site-app/`、`cmd_obj`（用 `cmd_o`）、`cmd_crontab`（用 `cron`）、`client/ gradle/ build.py jdbc/`。
-例外：`bin/` 放 ATEST 的 MoonBit 编译产物（`at-run.exe` / `at-view.exe` / `wn-cli.exe` / `at-runtime-ui-driver.mjs`，来源 `dev-tools/wn-moon`），不再放 Python 工具。
+例外：`bin/` 放 ATEST 的 MoonBit 编译产物（来源 `dev-tools/wn-moon`）：Windows 入库 `at-run.exe` / `at-view.exe` / `wn-cli.exe` + `at-runtime-ui-driver.mjs`，Linux / macOS 本地无后缀且不入库；不再放 Python 工具。
 
 ## 纪律
 
