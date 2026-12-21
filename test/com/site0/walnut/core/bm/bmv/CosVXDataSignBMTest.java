@@ -20,7 +20,7 @@ public class CosVXDataSignBMTest extends AbstractVXDataSignBMTest<COSClient> {
         conf.put("secretKey", setup.getConifg("cos-secret-key"));
         conf.put("bucket", setup.getConifg("cos-bucket"));
         conf.put("region", setup.getConifg("cos-region"));
-        conf.put("prefix", "buck/");
+        conf.put("prefix", "walnut_junit/buck/");
         builder.loadConfig(conf);
         return builder;
     }

@@ -26,6 +26,8 @@ import com.qcloud.cos.auth.COSCredentials;
 
 public class CosXoServiceTest extends AbstractXoServiceTest {
 
+    private static final String TEST_ROOT_PREFIX = "walnut_junit/";
+
     @Override
     protected String getConfCateName() {
         return "cos";
@@ -37,9 +39,8 @@ public class CosXoServiceTest extends AbstractXoServiceTest {
         conf.put("secretKey", setup.getConifg("cos-secret-key"));
         conf.put("bucket", setup.getConifg("cos-bucket"));
         conf.put("region", setup.getConifg("cos-region"));
-        if (!Ws.isBlank(prefix)) {
-            conf.put("prefix", prefix);
-        }
+        String testPrefix = TEST_ROOT_PREFIX + (Ws.isBlank(prefix) ? "" : prefix);
+        conf.put("prefix", testPrefix);
         if (null != allowActions && allowActions.length > 0) {
             conf.put("allowActions", allowActions);
         }
