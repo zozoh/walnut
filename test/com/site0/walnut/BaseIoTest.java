@@ -11,7 +11,6 @@ import com.site0.walnut.login.usr.WnSimpleUser;
 import com.site0.walnut.login.usr.WnUser;
 import com.site0.walnut.util.Wlog;
 import com.site0.walnut.util.Wn;
-import com.site0.walnut.util.WnWeb;
 
 public abstract class BaseIoTest extends IoCoreTest {
 
@@ -59,10 +58,8 @@ public abstract class BaseIoTest extends IoCoreTest {
         // 设置 Io 接口
         io = setup.getIo();
 
-        // 准备系统关键的对象路径
-        WnWeb.makeWalnutKeyDirIfNoExists(io);
-
         // 准备会话校验接口
+        // （getLoginApi 会按 WnWebBoot 的顺序：关键目录 -> initStores -> 绑定服务）
         auth = setup.getLoginApi();
 
         // 准备根用户和访客用户

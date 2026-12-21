@@ -1,20 +1,14 @@
 package com.site0.walnut.core;
 
 import java.io.File;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
-import com.site0.walnut.util.tmpl.WnTmpl;
-import com.site0.walnut.util.WnWeb;
-
-import com.site0.walnut.util.Wfiles;
-import org.nutz.lang.Mirror;
-
-import com.site0.walnut.util.Wlang;
-import com.site0.walnut.util.Wdisks;
 import org.nutz.lang.util.NutBean;
 import org.nutz.lang.util.NutMap;
 import org.nutz.mongo.ZMoCo;
+import org.nutz.web.WebConfig;
 
 import com.site0.walnut.api.box.WnBoxService;
 import com.site0.walnut.api.box.WnServiceHolder;
@@ -22,92 +16,142 @@ import com.site0.walnut.api.io.MimeMap;
 import com.site0.walnut.api.io.WnIo;
 import com.site0.walnut.api.io.WnIoIndexer;
 import com.site0.walnut.api.io.WnObj;
-import com.site0.walnut.api.io.WnRace;
 import com.site0.walnut.api.lock.WnLockApi;
-import com.site0.walnut.core.bean.WnIoObj;
 import com.site0.walnut.core.bm.bml.LocalSha1BM;
 import com.site0.walnut.core.bm.localfile.LocalFileBM;
 import com.site0.walnut.core.bm.localfile.LocalFileWBM;
 import com.site0.walnut.core.bm.redis.RedisBM;
 import com.site0.walnut.core.bm.vofs.VofsBM;
 import com.site0.walnut.core.bm.bmv.VXDataSignBM;
-import com.site0.walnut.core.hdl.redis.RedisIoHandleManager;
 import com.site0.walnut.core.indexer.localfile.LocalFileIndexer;
 import com.site0.walnut.core.indexer.localfile.LocalFileWIndexer;
 import com.site0.walnut.core.indexer.mongo.MongoIndexer;
-import com.site0.walnut.core.io.WnIoCacheWrapper;
-import com.site0.walnut.core.io.WnIoImpl2;
-import com.site0.walnut.core.mapping.WnBMFactory;
-import com.site0.walnut.core.mapping.WnIndexerFactory;
-import com.site0.walnut.core.mapping.WnIoMappingFactoryImpl;
-import com.site0.walnut.core.mapping.bm.LocalFileBMFactory;
-import com.site0.walnut.core.mapping.bm.LocalFileWBMFactory;
-import com.site0.walnut.core.mapping.bm.LocalSha1BMFactory;
-import com.site0.walnut.core.mapping.bm.RedisBMFactory;
-import com.site0.walnut.core.mapping.indexer.LocalFileIndexerFactory;
-import com.site0.walnut.core.mapping.indexer.LocalFileWIndexerFactory;
-import com.site0.walnut.core.refer.redis.RedisReferService;
 import com.site0.walnut.ext.sys.redis.Wedis;
 import com.site0.walnut.ext.sys.redis.WedisConfig;
 import com.site0.walnut.ext.xo.impl.XoService;
-import com.site0.walnut.impl.box.JvmBoxService;
 import com.site0.walnut.impl.box.JvmExecutorFactory;
-import com.site0.walnut.impl.hook.CachedWnHookService;
-import com.site0.walnut.impl.lock.redis.QuickRedisLockApi;
 import com.site0.walnut.login.WnLoginApi;
-import com.site0.walnut.login.WnLoginApiMaker;
-import com.site0.walnut.login.WnLoginOptions;
-import com.site0.walnut.login.WnLoginRoleOptions;
-import com.site0.walnut.login.WnLoginUserOptions;
-import com.site0.walnut.login.session.WnLoginSessionOptions;
 import com.site0.walnut.login.usr.WnSimpleUser;
 import com.site0.walnut.login.usr.WnUser;
 import com.site0.walnut.util.MongoDB;
+import com.site0.walnut.util.Wdisks;
+import com.site0.walnut.util.Wfiles;
+import com.site0.walnut.util.Wlang;
 import com.site0.walnut.util.Wn;
+import com.site0.walnut.util.WnConfig;
+import com.site0.walnut.util.WnWeb;
+import com.site0.walnut.util.tmpl.WnTmpl;
+import com.site0.walnut.web2.service.WnServiceFactory;
 
-import org.nutz.web.WebConfig;
-
+/**
+ * JUnit 集成测试的服务入口。
+ * <p>
+ * 通用服务一律委托 {@link WnServiceFactory} 装配；本类只保留测试隔离、清库和测试专用映射。
+ * 工厂按需创建，构造函数只读配置，因此不碰数据库的纯单元测试不会被连接数据库。
+ */
 public class IoCoreSetup {
 
-    private static MongoDB _mongo;
+    private static final String[] CLEAN_TARGET_KEYS = {
+            "mongo-uri", "mongo-host", "mongo-port", "mongo-db", "mongo-usr",
+            "redis-host", "redis-port", "redis-ssl",
+            "redis-db-refer", "redis-db-bm", "redis-db-handle", "redis-db-lock",
+            "global-bm-bucket", "global-bm-swap", "local-file-home"
+    };
 
-    private static ZMoCo _co_obj;
+    private static final String[] REDIS_DB_KEYS = {
+            "redis-db-refer", "redis-db-bm", "redis-db-handle", "redis-db-lock"
+    };
 
-    private static ZMoCo _co_expi;
+    private static final int TEST_REDIS_DB = 15;
 
-    private static WebConfig _pp;
+    /**
+     * 测试配置文件解析出的声明值（test.properties + $include，不含环境变量/System property）。
+     */
+    private final WebConfig declared;
 
-    private static MimeMap _mimes;
+    /**
+     * 生效配置：WnConfig 会继续叠加 System properties 和系统环境变量。
+     */
+    private final WnConfig conf;
 
-    private static WedisConfig _wedisConf;
+    private WnServiceFactory factory;
 
-    private static LocalSha1BM _globalBM;
+    private boolean storesReady;
 
-    private static MongoIndexer _globalIndexer;
-
-    private static WnIoMappingFactoryImpl _mappings;
-
-    private static WnIoHandleManager _handles;
-
-    private static WnReferApi _refers;
-
-    private static WnIo _io;
-
-    private static WnBoxService _boxService;
+    private boolean servicesReady;
 
     public IoCoreSetup() {
-        // 测试配置初始化
-        if (null == _pp) {
-            _pp = new WebConfig("test.properties");
-        }
+        this.declared = new WebConfig("test.properties");
+        this.conf = new WnConfig("test.properties");
+    }
 
-        // MimeMap 初始化
-        if (null == _mimes)
-            _mimes = new MimeMapImpl(new WebConfig("mime.properties").toMap());
+    private synchronized WnServiceFactory ensureFactory() {
+        if (null == factory) {
+            factory = new WnServiceFactory(conf);
+        }
+        return factory;
+    }
+
+    /**
+     * 参照 WnWebBoot.setup()：关键目录 -> initStores -> 绑定服务。不启动 HTTP / 后台线程。
+     */
+    private synchronized void ensureStores() {
+        ensureFactory();
+        if (storesReady) {
+            return;
+        }
+        WnIo io = factory.getIo();
+        WnWeb.makeWalnutKeyDirIfNoExists(io);
+        factory.initStores();
+        Wn.bindServices(factory.getServiceHolder());
+        storesReady = true;
+    }
+
+    /**
+     * 按需执行 WnServiceFactory.initServices()（建 /sys/tasks 等目录），并确保测试用户存在。
+     */
+    public synchronized void initServices() {
+        ensureStores();
+        if (servicesReady) {
+            return;
+        }
+        WnLoginApi auth = factory.getLoginApi();
+        WnUser root = auth.addRootUserIfNoExists("123456");
+        auth.addGuestUserIfNoExists();
+        Wn.WC().setMe(root);
+        factory.initServices();
+        servicesReady = true;
+    }
+
+    /**
+     * 释放当前工厂。只关连接，不删数据。
+     */
+    public synchronized void close() {
+        if (null == factory) {
+            return;
+        }
+        try {
+            if (factory.hasBean("boxService")) {
+                WnBoxService boxes = factory.getBoxService();
+                if (null != boxes) {
+                    boxes.shutdown();
+                }
+            }
+        }
+        finally {
+            try {
+                factory.depose();
+            }
+            finally {
+                factory = null;
+                storesReady = false;
+                servicesReady = false;
+            }
+        }
     }
 
     public String getConifg(String key) {
-        return _pp.get(key);
+        return conf.get(key);
     }
 
     public WnUser genAccount(String name) {
@@ -118,100 +162,35 @@ public class IoCoreSetup {
     }
 
     public WnIo getIo() {
-        WnIo io = getRawIo();
-        return new WnIoCacheWrapper(io);
+        return ensureFactory().getIo();
     }
 
     public WnIo getRawIo() {
-        if (null == _io) {
-            WnIoMappingFactory mappings = this.getWnIoMappingFactory();
-            // 全局索引和桶管理器
-            _mappings.setGlobalIndexer(this.getGlobalIndexer());
-            _mappings.setGlobalBM(this.getGlobalIoBM());
+        return ensureFactory().getRawIo();
+    }
 
-            // 建立 IO
-            _io = new WnIoImpl2(mappings);
-
-            // 准备系统关键的对象路径
-            WnWeb.makeWalnutKeyDirIfNoExists(_io);
-
-            // 设置映射工厂，有些类需要上面准备的关键路径
-            this.setupWnIoMappingFactory(_io);
-
-            // 稍后设置一下 RedisBMFactory 自己的实例
-            getRedisBMFactory().setIo(_io);
-        }
-        return _io;
+    public WnIo getHookedIo() {
+        return ensureFactory().getHookedIo();
     }
 
     public WnLoginApi getLoginApi() {
-        WnIo io2 = getIo();
-        // 创建对象
-        WnLoginOptions options = new WnLoginOptions();
-        options.session = new WnLoginSessionOptions();
-        options.session.path = "/var/session";
-        options.user = new WnLoginUserOptions();
-        options.user.path = "/sys/usr";
-        options.role = new WnLoginRoleOptions();
-        options.role.path = "/sys/role";
-        options.domain = "root";
-        options.sessionDuration = 3600;
-        options.sessionShortDu = 3;
-        options.wechatMpOpenIdKey = "wxmp_openid";
-        options.wechatGhOpenIdKey = "wxgh_openid";
-
-        // 检查关键目录
-        io2.createIfNoExists(null, "/var/session", WnRace.DIR);
-        io2.createIfNoExists(null, "/sys/usr", WnRace.DIR);
-        io2.createIfNoExists(null, "/sys/role", WnRace.DIR);
-
-        // 建立接口
-        WnLoginApi auth = WnLoginApiMaker.forSys()
-            .make(io2, new NutMap(), options);
-        return auth;
+        ensureStores();
+        return factory.getLoginApi();
     }
 
     public WnBoxService getBoxService() {
-        if (null == _boxService) {
-            JvmExecutorFactory jef = new JvmExecutorFactory();
-            Mirror.me(jef)
-                .setValue(jef,
-                          "scanPkgs",
-                          // 与生产的 jvmbox-pkgs 保持一致，否则 ext 下的命令在
-                          // box 测试里会"不存在"（e.cmd.notfound）
-                          Wlang.array("com.site0.walnut"));
-            _boxService = new JvmBoxService(jef);
-        }
-        return _boxService;
+        ensureStores();
+        return factory.getBoxService();
+    }
+
+    public JvmExecutorFactory getJvmExecutorFactory() {
+        ensureStores();
+        return factory.getJvmExecutorFactory();
     }
 
     public WnServiceHolder getServiceFactory() {
-        WnServiceHolder _services = new WnServiceHolder();
-        _services.setLoginApi(getLoginApi());
-        _services.setHookApi(new CachedWnHookService(getIo()));
-        _services.setBoxApi(getBoxService());
-        _services.setReferApi(getWnReferApi());
-        _services.setLockApi(getRedisLockApi());
-        return _services;
-    }
-
-    public void setupWnIoMappingFactory(WnIo io) {
-        // 索引管理器工厂映射
-        HashMap<String, WnIndexerFactory> indexers = new HashMap<>();
-        indexers.put("file", new LocalFileIndexerFactory(_mimes));
-        indexers.put("filew", new LocalFileWIndexerFactory(_mimes));
-        // TODO 还有 "mem|redis|mq" 几种索引管理器
-        // ...
-        _mappings.setIndexers(indexers);
-
-        // 桶管理器工厂映射
-        WnIoHandleManager handles = this.getWnIoHandleManager();
-        HashMap<String, WnBMFactory> bmfs = new HashMap<>();
-        bmfs.put("lbm", new LocalSha1BMFactory());
-        bmfs.put("redis", this.getRedisBMFactory());
-        bmfs.put("file", new LocalFileBMFactory(handles));
-        bmfs.put("filew", new LocalFileWBMFactory(handles));
-        _mappings.setBms(bmfs);
+        ensureStores();
+        return factory.getServiceHolder();
     }
 
     public WnIoMapping getGlobalIoMapping() {
@@ -233,68 +212,38 @@ public class IoCoreSetup {
     }
 
     public LocalSha1BM getGlobalIoBM() {
-        if (null == _globalBM) {
-            String phBucket = Wdisks.normalize(_pp.get("io-bm-bucket"));
-            String phSwap = Wdisks.normalize(_pp.get("io-bm-swap"));
-            WnIoHandleManager handles = this.getWnIoHandleManager();
-            WnReferApi refers = this.getWnReferApi();
-            _globalBM = new LocalSha1BM(handles,
-                                        phBucket,
-                                        phSwap,
-                                        true,
-                                        refers);
-        }
-        return _globalBM;
+        return ensureFactory().getGlobalBM();
     }
 
     public WnIoHandleManager getWnIoHandleManager() {
-        if (null == _handles) {
-            WnIoMappingFactory mf = this.getWnIoMappingFactory();
-            int timeout = _pp.getInt("hdl-timeout", 20);
-            WedisConfig conf = this.getWedisConfig();
-            _handles = new RedisIoHandleManager(mf, timeout, conf);
-        }
-        return _handles;
+        return ensureFactory().getIoHandleManager();
     }
 
     public WnIoMappingFactory getWnIoMappingFactory() {
-        if (null == _mappings) {
-            _mappings = new WnIoMappingFactoryImpl();
-        }
-        return _mappings;
+        return ensureFactory().getIoMappingFactory();
     }
 
     public WnReferApi getWnReferApi() {
-        if (null == _refers) {
-            _refers = new RedisReferService(this.getWedisConfig());
-        }
-        return _refers;
+        return ensureFactory().getReferApi();
     }
 
     public WnLockApi getRedisLockApi() {
-        WedisConfig conf = this.getWedisConfig();
-        conf = conf.clone();
-        // conf.setup().put("ask-du", askDu);
-        return new QuickRedisLockApi(conf);
+        return ensureFactory().getLockApi();
     }
 
+    /**
+     * 供 OTP/Captcha 等测试使用的 Redis 连接配置（与 refer 共用测试库）。
+     */
     public WedisConfig getWedisConfig() {
-        if (null == _wedisConf) {
-            _wedisConf = new WedisConfig();
-            _wedisConf.setHost(_pp.get("redis-host"));
-            _wedisConf.setPort(_pp.getInt("redis-port"));
-            _wedisConf.setSsl(_pp.getBoolean("redis-ssl"));
-            _wedisConf.setPassword(_pp.get("redis-password", null));
-            _wedisConf.setDatabase(_pp.getInt("redis-database", 0));
-        }
-        return _wedisConf;
+        return ensureFactory().getRedisConfigForIoRefers();
     }
 
+    /**
+     * 局部文件映射是测试专用的映射，不在运行时装配列表里；这里仍用工厂的通用部件构造它。
+     */
     public LocalFileBM getLocalFileBM() {
-        WnIoHandleManager handles = this.getWnIoHandleManager();
-        String ph = _pp.get("local-file-home");
-        String aph = Wdisks.normalize(ph);
-        File dHome = new File(aph);
+        WnIoHandleManager handles = getWnIoHandleManager();
+        File dHome = getLocalFileHome();
         if (!dHome.exists()) {
             Wfiles.createDirIfNoExists(dHome);
         }
@@ -302,14 +251,14 @@ public class IoCoreSetup {
     }
 
     public VofsBM getVofsBM(XoService api) {
-        WnIoHandleManager handles = this.getWnIoHandleManager();
-        String phSwap = Wdisks.normalize(_pp.get("io-bm-swap"));
+        WnIoHandleManager handles = getWnIoHandleManager();
+        String phSwap = Wdisks.normalize(conf.get("global-bm-swap"));
         return new VofsBM(handles, phSwap, api);
     }
 
     public VXDataSignBM getVxDataSignBM(XoService api) {
-        WnIoHandleManager handles = this.getWnIoHandleManager();
-        String phSwap = Wdisks.normalize(_pp.get("io-bm-swap"));
+        WnIoHandleManager handles = getWnIoHandleManager();
+        String phSwap = Wdisks.normalize(conf.get("global-bm-swap"));
         WnReferApi refers = this.getWnReferApi();
         return new VXDataSignBM(handles,
                                 phSwap,
@@ -321,18 +270,7 @@ public class IoCoreSetup {
     }
 
     public RedisBM getRedisBM() {
-        WedisConfig conf = this.getWedisConfig();
-        return new RedisBM(conf);
-    }
-
-    public RedisBMFactory getRedisBMFactory() {
-        RedisBMFactory bmf = new RedisBMFactory();
-        bmf.setAuth(getLoginApi());
-        bmf.setIo(getIo());
-        Map<String, RedisBM> bms = new HashMap<>();
-        bms.put("_", this.getRedisBM());
-        bmf.setBms(bms);
-        return bmf;
+        return ensureFactory().getRedisBM();
     }
 
     public LocalFileIndexer getLocalFileIndexer() {
@@ -341,119 +279,157 @@ public class IoCoreSetup {
             Wfiles.createDirIfNoExists(dHome);
         }
         WnObj oHome = this.getRootNode();
-        return new LocalFileWIndexer(oHome, _mimes, dHome);
+        return new LocalFileWIndexer(oHome, this.getMimes(), dHome);
     }
 
     public File getLocalFileHome() {
-        String ph = _pp.get("local-file-home");
+        String ph = conf.get("local-file-home");
         String aph = Wdisks.normalize(ph);
-        File dHome = new File(aph);
-        return dHome;
+        return new File(aph);
     }
 
     public MongoIndexer getGlobalIndexer() {
-        if (null == _globalIndexer) {
-            ZMoCo co = this.getMongoCoObj();
-            WnObj root = this.getRootNode();
-            MimeMap mimes = this.getMimes();
-            _globalIndexer = new MongoIndexer(root, mimes, co);
-            // 独立测 indexer 或 BM 时，尚未经过 getRawIo() 装配映射工厂。
-            _globalIndexer.setGetIo(this::getRawIo);
-        }
-        return _globalIndexer;
+        return ensureFactory().getGlobalIndexer();
     }
 
-    public WebConfig getProperties() {
-        return _pp;
+    public WnConfig getProperties() {
+        return conf;
     }
 
     public String explainConfig(String text) {
         NutBean ctx = new NutMap();
-        ctx.putAll(_pp.toMap());
+        ctx.putAll(conf.toMap());
         return WnTmpl.exec(text, ctx);
     }
 
     public MimeMap getMimes() {
-        return _mimes;
+        return ensureFactory().getMimes();
     }
 
     public WnObj getRootNode() {
-        WnObj o = new WnIoObj();
-        o.id("@WnRoot");
-        o.path("/");
-        o.race(WnRace.DIR);
-        o.name("");
-        o.lastModified(Wn.now());
-        o.createTime(Wn.now());
-        o.creator("root").mender("root").group("root");
-        o.mode(0755);
-
-        return o;
+        return conf.getRootTreeNode();
     }
 
     public ZMoCo getMongoCoObj() {
-        // MongoDB 连接初始化
-        if (null == _mongo) {
-            _mongo = new MongoDB();
-            _mongo.host = _pp.get("mongo-host");
-            _mongo.port = _pp.getInt("mongo-port", 27017);
-            _mongo.usr = _pp.get("mongo-usr");
-            _mongo.pwd = _pp.get("mongo-pwd");
-            _mongo.db = _pp.get("mongo-db", "walnut_unit");
-            _mongo.on_create();
-        }
-        if (null == _co_obj) {
-            String coName = _pp.get("mongo-co-obj", "obj");
-            _co_obj = _mongo.getCollection(coName);
-            _co_obj.drop();
-        }
-        return _co_obj;
+        return ensureFactory().getMongoDB().getCollection("obj");
     }
 
     public ZMoCo getMongoCoExpi() {
-        // MongoDB 连接初始化
-        if (null == _mongo) {
-            _mongo = new MongoDB();
-            _mongo.host = _pp.get("mongo-host");
-            _mongo.port = _pp.getInt("mongo-port", 27017);
-            _mongo.usr = _pp.get("mongo-usr");
-            _mongo.pwd = _pp.get("mongo-pwd");
-            _mongo.db = _pp.get("mongo-db", "walnut_unit");
-            _mongo.on_create();
-        }
-        if (null == _co_expi) {
-            String coName = _pp.get("mongo-co-expi", "expi");
-            _co_expi = _mongo.getCollection(coName);
-            _co_expi.drop();
-        }
-        return _co_expi;
+        return ensureFactory().getMongoDB().getCollection("expi");
     }
 
-    public void cleanAllData() {
-        // 清空 Mongo
+    // -------------------------------------------------------------
+    // 清库：只清 test.properties / test_local.properties 声明的测试目标
+    // -------------------------------------------------------------
+
+    /**
+     * 校验生效目标（WnConfig 合并环境变量/System property 之后）仍等于测试配置声明的隔离目标。
+     * 任何被外部覆盖到别处的目标都在删除前直接失败。
+     */
+    private void assertCleanTargets() {
+        for (String key : CLEAN_TARGET_KEYS) {
+            String want = declared.get(key);
+            String got = conf.get(key);
+            if (!sameTargetValue(key, want, got)) {
+                throw new IllegalStateException(String.format(
+                        "Refuse to clean test data: effective '%s'='%s' differs from test.properties declaration '%s' (environment/System property overrides of cleanup targets are not allowed)",
+                        key,
+                        got,
+                        want));
+            }
+        }
+
+        if (!"walnut_unit".equals(conf.get("mongo-db"))) {
+            throw new IllegalStateException("Refuse to clean test data: mongo-db must be 'walnut_unit', but is '"
+                                            + conf.get("mongo-db")
+                                            + "'");
+        }
+
+        for (String key : REDIS_DB_KEYS) {
+            int db = conf.getInt(key, -1);
+            if (db != TEST_REDIS_DB) {
+                throw new IllegalStateException("Refuse to clean test data: '"
+                                                + key
+                                                + "' must be "
+                                                + TEST_REDIS_DB
+                                                + ", but is "
+                                                + db);
+            }
+        }
+
+        assertTestDir("local-file-home", ".walnut/test/localfile");
+        assertTestDir("global-bm-bucket", ".walnut/test/localbm/bucket");
+        assertTestDir("global-bm-swap", ".walnut/test/localbm/swap");
+    }
+
+    private static boolean sameTargetValue(String key, String want, String got) {
+        if (null != want) {
+            want = want.trim();
+        }
+        if (null != got) {
+            got = got.trim();
+        }
+        if (isPathKey(key)) {
+            want = normalizeTargetPath(want);
+            got = normalizeTargetPath(got);
+        }
+        return Objects.equals(want, got);
+    }
+
+    private static boolean isPathKey(String key) {
+        return key.endsWith("-bucket") || key.endsWith("-swap") || "local-file-home".equals(key);
+    }
+
+    private static String normalizeTargetPath(String path) {
+        if (null == path) {
+            return null;
+        }
+        String aph = Wdisks.normalize(path);
+        if (null == aph) {
+            return null;
+        }
+        aph = aph.replace('\\', '/');
+        while (aph.length() > 1 && aph.endsWith("/")) {
+            aph = aph.substring(0, aph.length() - 1);
+        }
+        return aph;
+    }
+
+    private void assertTestDir(String key, String suffix) {
+        String path = normalizeTargetPath(conf.get(key));
+        if (null == path || !path.endsWith(suffix)) {
+            throw new IllegalStateException("Refuse to clean test data: unsafe path for '"
+                                            + key
+                                            + "': "
+                                            + path);
+        }
+    }
+
+    /**
+     * 清空测试数据并重置工厂。先关闭旧工厂，再用一份新的 stage-1 工厂清库并留给后续测试。
+     */
+    public synchronized void cleanAllData() {
+        assertCleanTargets();
+        close();
+        Wn.Ctx.clear();
+        ensureFactory();
         cleanMongo();
-
-        // 清空目录: 本地文件
         cleanLocalFileHome();
-
-        // 清空目录: 本地桶
         cleanLocalIoBM();
-
-        // 清空 Redis 当前数据库
         cleanRedisData();
     }
 
     public void cleanMongo() {
-        ZMoCo co = this.getMongoCoObj();
-        if (_mongo.existsCollection(co.getNamespace().getCollectionName())) {
-            co.drop();
-        }
+        assertCleanTargets();
+        MongoDB mongo = ensureFactory().getMongoDB();
+        mongo.getRawApi().drop();
     }
 
     public void cleanLocalFileHome() {
+        assertCleanTargets();
         File d = getLocalFileHome();
         if (d.exists()) {
-            String aph = Wfiles.getAbsPath(d);
+            String aph = Wfiles.getAbsPath(d).replace('\\', '/');
             if (aph.endsWith(".walnut/test/localfile")) {
                 Wfiles.clearDir(d);
             } else {
@@ -463,12 +439,12 @@ public class IoCoreSetup {
     }
 
     public void cleanLocalIoBM() {
-        File d;
-        String phBucket = _pp.get("io-bm-bucket");
+        assertCleanTargets();
+        String phBucket = conf.get("global-bm-bucket");
         String aphBucket = Wdisks.normalize(phBucket);
-        d = new File(aphBucket);
+        File d = new File(aphBucket);
         if (d.exists()) {
-            String aph = Wfiles.getAbsPath(d);
+            String aph = Wfiles.getAbsPath(d).replace('\\', '/');
             if (aph.endsWith(".walnut/test/localbm/bucket")) {
                 Wfiles.clearDir(d);
             } else {
@@ -476,11 +452,11 @@ public class IoCoreSetup {
             }
         }
 
-        String phSwap = _pp.get("io-bm-swap");
+        String phSwap = conf.get("global-bm-swap");
         String aphSwap = Wdisks.normalize(phSwap);
         d = new File(aphSwap);
         if (d.exists()) {
-            String aph = Wfiles.getAbsPath(d);
+            String aph = Wfiles.getAbsPath(d).replace('\\', '/');
             if (aph.endsWith(".walnut/test/localbm/swap")) {
                 Wfiles.clearDir(d);
             } else {
@@ -490,10 +466,21 @@ public class IoCoreSetup {
     }
 
     public void cleanRedisData() {
-        WedisConfig redisConf = this.getWedisConfig();
-        Wedis.run(redisConf, jed -> {
-            jed.flushDB();
-        });
+        assertCleanTargets();
+        WnServiceFactory f = ensureFactory();
+        // refer/bm/handle/lock 各用自己的键前缀，共用同一个测试库；去重后只 flush 一次。
+        Map<String, WedisConfig> cfgs = new LinkedHashMap<>();
+        for (WedisConfig rc : new WedisConfig[]{f.getRedisConfigForIoRefers(),
+                                                f.getRedisConfigForIoBM(),
+                                                f.getRedisConfigForIoHandle(),
+                                                f.getRedisConfigForLockApi()}) {
+            cfgs.put(rc.getLink() + "/" + rc.getDatabase(), rc);
+        }
+        for (WedisConfig rc : cfgs.values()) {
+            Wedis.run(rc, jed -> {
+                jed.flushDB();
+            });
+        }
     }
 
 }

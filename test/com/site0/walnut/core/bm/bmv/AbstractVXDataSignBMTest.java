@@ -23,8 +23,8 @@ public abstract class AbstractVXDataSignBMTest<T> extends AbstractWnIoBMTest {
 
     @Before
     public void setup() throws Exception {
-        WnIo io = setup.getIo();
         this.setup.cleanAllData();
+        WnIo io = setup.getIo();
 
         // 获取客户端
         if (null == _client) {

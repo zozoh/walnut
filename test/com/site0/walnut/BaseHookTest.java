@@ -4,7 +4,6 @@ import com.site0.walnut.api.hook.WnHookContext;
 import com.site0.walnut.api.io.WnIo;
 import com.site0.walnut.api.io.WnObj;
 import com.site0.walnut.api.io.WnRace;
-import com.site0.walnut.core.io.WnIoHookedWrapper;
 import com.site0.walnut.impl.hook.CachedWnHookService;
 
 public abstract class BaseHookTest extends BaseBoxTest {
@@ -33,7 +32,7 @@ public abstract class BaseHookTest extends BaseBoxTest {
     // 改用钩子版的 IO
     @Override
     protected WnIo prepareIo() {
-        return new WnIoHookedWrapper(setup.getRawIo());
+        return setup.getHookedIo();
     }
 
     @Override

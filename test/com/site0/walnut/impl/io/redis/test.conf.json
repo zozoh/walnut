@@ -3,7 +3,7 @@
   "port"  : ${redis-port},
   "ssl"   : ${redis-ssl},
   "password" : "${redis-password}",
-  "database" : ${redis-database},
+  "database" : ${redis-db-bm},
   "connectionTimeout": 2000,
   "soTimeout": 5000,
   "maxTotal": 0,

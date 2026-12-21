@@ -25,9 +25,9 @@ public abstract class AbstractVofsBMTest<T> extends AbstractWnIoBMTest {
 
     @Before
     public void setup() throws Exception {
+        this.setup.cleanAllData();
         WnIo io = setup.getIo();
         MimeMap mimes = setup.getMimes();
-        this.setup.cleanAllData();
         WnObj oDir = io.createIfNoExists(null, "/test/mntdir", WnRace.DIR);
         
 

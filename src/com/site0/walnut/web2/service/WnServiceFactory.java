@@ -12,12 +12,18 @@ import com.site0.walnut.api.hook.WnHookService;
 import com.site0.walnut.api.io.MimeMap;
 import com.site0.walnut.api.io.WnIo;
 import com.site0.walnut.api.lock.WnLockApi;
+import com.site0.walnut.core.WnIoHandleManager;
 import com.site0.walnut.core.WnReferApi;
 import com.site0.walnut.core.bm.bml.LocalSha1BM;
+import com.site0.walnut.core.bm.redis.RedisBM;
+import com.site0.walnut.core.indexer.mongo.MongoIndexer;
+import com.site0.walnut.core.mapping.WnIoMappingFactoryImpl;
 import com.site0.walnut.ext.sys.cron.impl.WnSysCronService;
 import com.site0.walnut.ext.sys.schedule.impl.WnSysScheduleService;
 import com.site0.walnut.ext.sys.task.impl.WnSysTaskService;
+import com.site0.walnut.ext.sys.redis.WedisConfig;
 import com.site0.walnut.impl.box.JvmBoxService;
+import com.site0.walnut.impl.box.JvmExecutorFactory;
 import com.site0.walnut.impl.hook.CachedWnHookService;
 import com.site0.walnut.login.WnSimpleLoginApi;
 import com.site0.walnut.lookup.impl.WnLookupMaker;
@@ -316,8 +322,48 @@ public class WnServiceFactory {
         return fetch("io", WnIo.class);
     }
 
+    public WnIo getRawIo() {
+        return fetch("rawIo", WnIo.class);
+    }
+
+    public WnIo getHookedIo() {
+        return fetch("hookedIo", WnIo.class);
+    }
+
     public MongoDB getMongoDB() {
         return fetch("mongoDB", MongoDB.class);
+    }
+
+    public MongoIndexer getGlobalIndexer() {
+        return fetch("globalIndexer", MongoIndexer.class);
+    }
+
+    public WnIoMappingFactoryImpl getIoMappingFactory() {
+        return fetch("ioMappingFactory", WnIoMappingFactoryImpl.class);
+    }
+
+    public WnIoHandleManager getIoHandleManager() {
+        return fetch("ioHandleManager", WnIoHandleManager.class);
+    }
+
+    public RedisBM getRedisBM() {
+        return fetch("redisBM", RedisBM.class);
+    }
+
+    public WedisConfig getRedisConfigForIoRefers() {
+        return fetch("redisConfForIoRefers", WedisConfig.class);
+    }
+
+    public WedisConfig getRedisConfigForIoBM() {
+        return fetch("redisConfForIoBM", WedisConfig.class);
+    }
+
+    public WedisConfig getRedisConfigForIoHandle() {
+        return fetch("redisConfForIoHandle", WedisConfig.class);
+    }
+
+    public WedisConfig getRedisConfigForLockApi() {
+        return fetch("redisConfForLockApi", WedisConfig.class);
     }
 
     public LocalSha1BM getGlobalBM() {
@@ -346,6 +392,10 @@ public class WnServiceFactory {
 
     public JvmBoxService getBoxService() {
         return fetch("boxService", JvmBoxService.class);
+    }
+
+    public JvmExecutorFactory getJvmExecutorFactory() {
+        return fetch("jvmExecutorFactory", JvmExecutorFactory.class);
     }
 
     public WnHookService getHookService() {

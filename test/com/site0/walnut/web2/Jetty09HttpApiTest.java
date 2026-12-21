@@ -8,7 +8,6 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.nutz.json.Json;
-import org.nutz.lang.Mirror;
 import org.nutz.lang.util.NutMap;
 
 import com.site0.walnut.api.box.WnBoxService;
@@ -34,9 +33,6 @@ import com.site0.walnut.mvc.WnMvcFilter;
 import com.site0.walnut.mvc.WnMvcHttpMethod;
 import com.site0.walnut.util.Wlang;
 import com.site0.walnut.util.Wn;
-import com.site0.walnut.util.WnConfig;
-import com.site0.walnut.util.WnWeb;
-import com.site0.walnut.web2.controller.app.WnAppService;
 import com.site0.walnut.web2.controller.httpapi.HttpApiController;
 import com.site0.walnut.web2.controller.httpapi.HttpApiEngine;
 import com.site0.walnut.web2.filter.global.CleanupFilter;
@@ -47,10 +43,10 @@ import com.site0.walnut.web2.support.WnLoginAuthLookup;
 /**
  * RM-NUTZ-09：旧 HTTP API 模块 迁移测试（任务文档 T6 十组用例）。
  *
- * <p>引擎直接 new + WnRun setter 装配<b>真实服务</b>（IoCoreSetup：Mongo 索引 +
- * LocalSha1BM + 真实 JvmBoxService 执行真实命令）；路由组走完整 dispatch。</p>
+ * <p>引擎直接 new + WnRun setter 装配<b>真实服务</b>（IoCoreSetup 委托 WnServiceFactory 的测试配置：
+ * Mongo 索引 + LocalSha1BM + 真实 JvmBoxService 执行真实命令）；路由组走完整 dispatch。</p>
  *
- * <p>环境依赖：本机可用的 Mongo（localhost:27017）与 Redis（127.0.0.1:6379，db8）
+ * <p>环境依赖：本机可用的 Mongo（localhost:27017）与 Redis（127.0.0.1:6379，db15）
  * 测试实例——与 IoCoreSetup/BaseIoTest 相同的前提；缺失时整组 BLOCKED。</p>
  */
 public class Jetty09HttpApiTest {
@@ -64,8 +60,6 @@ public class Jetty09HttpApiTest {
     private WnBoxService boxes;
 
     private WnServiceHolder services;
-
-    private WnConfig conf;
 
     private JvmExecutorFactory jef;
 
@@ -81,28 +75,11 @@ public class Jetty09HttpApiTest {
         setup = new IoCoreSetup();
         setup.cleanAllData();
         io = setup.getIo();
-        WnWeb.makeWalnutKeyDirIfNoExists(io);
         auth = setup.getLoginApi();
         auth.addRootUserIfNoExists("123456");
         boxes = setup.getBoxService();
         services = setup.getServiceFactory();
-        conf = new WnConfig("conf/web.properties");
-        services.setConfig(conf);
-        // 与生产一致：扫描内置命令包（IoCoreSetup.getBoxService 同款装配）
-        jef = new JvmExecutorFactory();
-        Mirror.me(jef)
-              .setValue(jef,
-                        "scanPkgs",
-                        Wlang.array("com.site0.walnut.impl.box.cmd"));
-        // appService（HttpApiController.__engine 的 jef(ctx) 依赖它）
-        WnAppService appService = new WnAppService();
-        appService.setServices(services);
-        appService.setIo(io);
-        appService.setAuth(auth);
-        appService.setBoxes(boxes);
-        appService.setHooks(services.getHookApi());
-        appService.setJef(jef);
-        services.setAppService(appService);
+        jef = setup.getJvmExecutorFactory();
 
         // API 执行账户 + 注册表目录
         WnSimpleUser u = new WnSimpleUser("xiaobai");
@@ -115,6 +92,9 @@ public class Jetty09HttpApiTest {
 
     @After
     public void tearDown() {
+        if (null != setup) {
+            setup.close();
+        }
         Wn.Ctx.clear();
     }
 
@@ -177,7 +157,7 @@ public class Jetty09HttpApiTest {
     public void t05_redirect_302() {
         newApi("jump", "echo -n http://example.com/x", Wlang.map("http-resp-code", 302));
         MockWnMvcResponse resp = run(req("jump").build(), "xiaobai", "jump");
-        assertEquals(302, resp.status());
+        assertEquals(resp.bodyString(), 302, resp.status());
         assertEquals("http://example.com/x", resp.redirectedTo());
     }
 
@@ -303,9 +283,7 @@ public class Jetty09HttpApiTest {
 
         // root 不存在的权鉴 → AsUsrFilter fail-closed 403（同一生产路由）
         WnLoginApi authNoRoot = newLoginApiWithoutRoot();
-        WnServiceHolder holder2 = setup.getServiceFactory();
-        holder2.setConfig(conf);
-        holder2.setLoginApi(authNoRoot);
+        WnServiceHolder holder2 = copyHolderWithLogin(services, authNoRoot);
         MockWnMvcResponse resp2 = dispatch(newFactory(holder2), req("hello").build());
         assertEquals(403, resp2.status());
     }
@@ -393,6 +371,29 @@ public class Jetty09HttpApiTest {
         io.createIfNoExists(null, "/sys/usr2", WnRace.DIR);
         io.createIfNoExists(null, "/sys/role2", WnRace.DIR);
         return WnLoginApiMaker.forSys().make(io, new NutMap(), options);
+    }
+
+    /**
+     * 构造一份独立的 Holder 只替换登录接口；不要修改共享的真实 Holder，
+     * 否则 t10 的 no-root 场景会把后续用例也带成无 root 状态。
+     */
+    private WnServiceHolder copyHolderWithLogin(WnServiceHolder src, WnLoginApi login) {
+        WnServiceHolder h = new WnServiceHolder();
+        h.setConfig(src.getConfig());
+        h.setIo(src.getIo());
+        h.setMongoDB(src.getMongoDB());
+        h.setGlobalBM(src.getGlobalBM());
+        h.setHookApi(src.getHookApi());
+        h.setLoginApi(login);
+        h.setTaskApi(src.getTaskApi());
+        h.setScheduleApi(src.getScheduleApi());
+        h.setCronApi(src.getCronApi());
+        h.setBoxApi(src.getBoxApi());
+        h.setReferApi(src.getReferApi());
+        h.setLockApi(src.getLockApi());
+        h.setAppService(src.getAppService());
+        h.setLookupMaker(src.getLookupMaker());
+        return h;
     }
 
 }
