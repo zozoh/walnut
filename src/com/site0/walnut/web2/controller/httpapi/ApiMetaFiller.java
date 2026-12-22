@@ -76,23 +76,25 @@ public class ApiMetaFiller {
         apc.reqQuery = apc.req.getQueryString();
         apc.reqMeta.put("http-qs", apc.reqQuery);
         if (!Ws.isBlank(apc.reqQuery)) {
-            // 解码
-            apc.reqQuery = URLDecoder.decode(apc.reqQuery, "UTF-8");
-            // 分析每个请求参数
-            String[] ss = Ws.splitIgnoreBlank(apc.reqQuery, "[&]");
+            String rawQuery = apc.reqQuery;
+            // 缓存签名仍沿用整串解码后的 QueryString
+            apc.reqQuery = URLDecoder.decode(rawQuery, "UTF-8");
+            // 先在原始串中拆分，再分别解码，避免值中的 %26 被当成参数分隔符
+            String[] ss = Ws.splitIgnoreBlank(rawQuery, "[&]");
             for (String s : ss) {
                 int pos = s.indexOf('=');
                 // 有值
                 if (pos > 0) {
-                    String nm = s.substring(0, pos);
-                    String val = s.substring(pos + 1);
+                    String nm = URLDecoder.decode(s.substring(0, pos), "UTF-8");
+                    String val = URLDecoder.decode(s.substring(pos + 1), "UTF-8");
                     apc.reqMeta.put("http-qs-" + nm, val);
                     apc.reqQueryMap.put(nm, val);
                 }
                 // 没值的用空串表示
                 else {
-                    apc.reqMeta.put("http-qs-" + s, "");
-                    apc.reqQueryMap.put(s, true);
+                    String nm = URLDecoder.decode(s, "UTF-8");
+                    apc.reqMeta.put("http-qs-" + nm, "");
+                    apc.reqQueryMap.put(nm, true);
                 }
             }
         }
@@ -131,6 +133,7 @@ public class ApiMetaFiller {
 
     public void escapeReqMeta(WnHttpApiContext apc) {
         if (apc.oApi.getBoolean("http-safe-params", true)) {
+            NutMap allows = apc.oApi.getAs("http-safe-params-allow", NutMap.class);
             for (Map.Entry<String, Object> en : apc.reqMeta.entrySet()) {
                 String key = en.getKey();
                 // 只搞 http-qs-
@@ -141,11 +144,30 @@ public class ApiMetaFiller {
                 Object val = en.getValue();
                 if (val instanceof CharSequence) {
                     String str = val.toString();
-                    String s2 = WnStr.safeTrim(str, "\r\n;", "`'");
+                    String nm = key.substring("http-qs-".length());
+                    String allow = null == allows ? null : allows.getString(nm);
+                    String removed = __removeAllowed("\r\n;", allow);
+                    String encoded = __removeAllowed("`'", allow);
+                    String s2 = WnStr.safeTrim(str, removed, encoded);
                     en.setValue(s2);
                 }
             }
         }
+    }
+
+    /** 从默认过滤字符集中剔除当前参数声明的豁免字符。 */
+    private String __removeAllowed(String chars, String allow) {
+        if (null == allow || allow.isEmpty()) {
+            return chars;
+        }
+        StringBuilder sb = new StringBuilder(chars.length());
+        for (int i = 0; i < chars.length(); i++) {
+            char c = chars.charAt(i);
+            if (allow.indexOf(c) < 0) {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     public void copyCookieToWcContext(WnHttpApiContext apc) {

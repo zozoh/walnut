@@ -289,6 +289,107 @@ public class Jetty09HttpApiTest {
     }
 
     // ------------------------------------------------------------------
+    // ⑪ Query String：先按 & 拆分，再分别解码参数名和值（walnut#517）
+    // ------------------------------------------------------------------
+
+    @Test
+    public void t11a_query_encoded_ampersand_stays_in_value() {
+        newApi("query",
+               "echo -n '${http-qs-title}|${http-qs-Jerry?NONE}'",
+               null);
+        assertQueryBody("query", "title=Tom%20%26%20Jerry", "Tom & Jerry|NONE");
+    }
+
+    @Test
+    public void t11b_query_encoded_ampersand_does_not_inject_param() {
+        newApi("query", "echo -n '${http-qs-q}|${http-qs-role?NONE}'", null);
+        assertQueryBody("query", "q=x%26role%3Dadmin", "x&role=admin|NONE");
+    }
+
+    @Test
+    public void t11c_query_encoded_ampersand_does_not_override_param() {
+        newApi("query", "echo -n '${http-qs-role}|${http-qs-q}'", null);
+        assertQueryBody("query",
+                        "role=user&q=x%26role%3Dadmin",
+                        "user|x&role=admin");
+    }
+
+    @Test
+    public void t11d_query_form_decoding_and_empty_values() {
+        newApi("query",
+               "echo -n '${http-qs-title}|${http-qs-plus}|${http-qs-flag}|${http-qs-empty}'",
+               null);
+        assertQueryBody("query",
+                        "title=Tom+Jerry&plus=%2B&flag&empty=",
+                        "Tom Jerry|+||");
+    }
+
+    // ------------------------------------------------------------------
+    // ⑫ http-safe-params-allow：按参数豁免默认过滤字符（walnut#517）
+    // ------------------------------------------------------------------
+
+    @Test
+    public void t12a_safe_params_allow_semicolon_and_decoding() {
+        NutMap meta = Wlang.map("http-safe-params-allow", Wlang.map("items", ";"));
+        newApi("safe_allow", "echo -n '${http-qs-items}'", meta);
+        assertQueryBody("safe_allow", "items=a:1;b:2", "a:1;b:2");
+        assertQueryBody("safe_allow", "items=a:1%3Bb:2", "a:1;b:2");
+        assertQueryBody("safe_allow", "items=%2B", "+");
+        assertQueryBody("safe_allow", "items=%253B", "%3B");
+    }
+
+    @Test
+    public void t12b_safe_params_allow_keeps_default_filtering() {
+        NutMap meta = Wlang.map("http-safe-params-allow", Wlang.map("items", ";"));
+        newApi("safe_allow", "echo -n '${http-qs-items}'", meta);
+        assertQueryBody("safe_allow",
+                        "items=%20a%0D%0Ab%60c%27d%20",
+                        "ab%60c%27d");
+    }
+
+    @Test
+    public void t12c_safe_params_allow_is_parameter_scoped() {
+        NutMap meta = Wlang.map("http-safe-params-allow", Wlang.map("items", ";"));
+        newApi("safe_allow",
+               "echo -n '${http-qs-items}|${http-qs-other}'",
+               meta);
+        assertQueryBody("safe_allow",
+                        "items=a:1;b:2&other=c:1;d:2",
+                        "a:1;b:2|c:1d:2");
+    }
+
+    @Test
+    public void t12d_safe_params_false_ignores_allow() {
+        NutMap meta = Wlang.map("http-safe-params", false);
+        meta.put("http-safe-params-allow", Wlang.map("items", ";"));
+        newApi("safe_off", "echo -n '${http-qs-items}'", meta);
+        assertQueryBody("safe_off", "items=a:1;b:2", "a:1;b:2");
+    }
+
+    @Test
+    public void t12e_safe_params_allow_encoded_chars() {
+        NutMap meta = Wlang.map("http-safe-params-allow", Wlang.map("items", "`'"));
+        newApi("safe_allow", "echo ok", meta);
+        MockWnMvcResponse resp = run(req("safe_allow").query("items=%60%27").build(),
+                                     "xiaobai",
+                                     "safe_allow");
+        assertEquals(200, resp.status());
+
+        // 反引号会被命令行解析器消费，直接检查持久化的请求对象元数据。
+        WnObj oTmp = io.check(null, homePath + "/.regapi/tmp");
+        List<WnObj> requests = io.getChildren(oTmp, null);
+        assertEquals(1, requests.size());
+        assertEquals("`'", requests.get(0).getString("http-qs-items"));
+    }
+
+    // 未配置豁免时，默认过滤行为不变。
+    @Test
+    public void t13_safe_params_default_without_allow() {
+        newApi("safe_default", "echo -n '${http-qs-items}'", null);
+        assertQueryBody("safe_default", "items=a:1;b:2", "a:1b:2");
+    }
+
+    // ------------------------------------------------------------------
     // 测试脚手架
     // ------------------------------------------------------------------
 
@@ -310,6 +411,12 @@ public class Jetty09HttpApiTest {
                                .method("GET")
                                .path("/api/xiaobai/" + api)
                                .body(new byte[0], null);
+    }
+
+    private void assertQueryBody(String api, String query, String expected) {
+        MockWnMvcResponse resp = run(req(api).query(query).build(), "xiaobai", api);
+        assertEquals(query, 200, resp.status());
+        assertEquals(query, expected, resp.bodyString());
     }
 
     /** 引擎直接装配真实服务执行（不经过 dispatch）。 */
