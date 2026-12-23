@@ -74,6 +74,9 @@ public class WnDefaultStaticService implements WnMvcStaticService {
         String path = null == reqPath ? "" : reqPath;
         while (path.startsWith("/"))
             path = path.substring(1);
+        // /favicon（无扩展名）是站点根 favicon.ico 的别名，不能走 SPA 的 index.html 回退
+        if ("favicon".equals(path))
+            path = "favicon.ico";
         if (Ws.isBlank(path)) {
             path = "index.html";
         }
@@ -117,7 +120,7 @@ public class WnDefaultStaticService implements WnMvcStaticService {
             if (null != mimes && mimes.keys().contains(t))
                 return true;
         }
-        return path.matches("^.+[.](js(.map)?|css|json|html|txt|pdf|gif|png|svg|jpe?g)$");
+        return path.matches("^.+[.](js(.map)?|css|json|html|txt|pdf|gif|png|svg|jpe?g|ico)$");
     }
 
 }

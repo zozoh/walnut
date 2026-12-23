@@ -1,6 +1,7 @@
 package com.site0.walnut.mvc;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -159,6 +160,38 @@ public class WnDefaultStaticServiceTest {
         assertEquals("serve 不应调用 readBytes（应走流式 open）", 0, resolver.readBytesCalls);
     }
 
+    /** 11) C 站自己的 favicon.ico 作为静态资源返回。 */
+    @Test
+    public void t11_favicon_ico_served() {
+        put("index.html", "INDEX");
+        put("favicon.ico", "SITE-ICO");
+        MockWnMvcResponse resp = get("/favicon.ico", null, null);
+
+        assertEquals(200, resp.status());
+        assertEquals("image/x-icon", resp.header("Content-Type"));
+        assertEquals("SITE-ICO", resp.bodyString());
+    }
+
+    /** 12) /favicon 是站点根 favicon.ico 的别名，不走 SPA index.html 回退。 */
+    @Test
+    public void t12_favicon_alias_served() {
+        put("index.html", "INDEX");
+        put("favicon.ico", "SITE-ICO");
+        MockWnMvcResponse resp = get("/favicon", null, null);
+
+        assertEquals(200, resp.status());
+        assertEquals("image/x-icon", resp.header("Content-Type"));
+        assertEquals("SITE-ICO", resp.bodyString());
+    }
+
+    /** 13) 站点没有 favicon.ico：静态服务未命中，交给控制器回退内核图标。 */
+    @Test
+    public void t13_favicon_miss_not_spa() {
+        put("index.html", "INDEX");
+        serve("GET", "/favicon.ico", null, null, false);
+        serve("GET", "/favicon", null, null, false);
+    }
+
     // ======================================================================
     // 脚手架
     // ======================================================================
@@ -176,6 +209,14 @@ public class WnDefaultStaticServiceTest {
     }
 
     private MockWnMvcResponse serve(String method, String path, String ifNoneMatch, String range) {
+        return serve(method, path, ifNoneMatch, range, true);
+    }
+
+    private MockWnMvcResponse serve(String method,
+                                    String path,
+                                    String ifNoneMatch,
+                                    String range,
+                                    boolean expectServed) {
         MockWnMvcRequest.Builder b = MockWnMvcRequest.builder()
                                                     .method(method)
                                                     .path(path)
@@ -189,7 +230,10 @@ public class WnDefaultStaticServiceTest {
         MockWnMvcResponse resp = new MockWnMvcResponse();
         WnMvcContext ctx = new WnMvcFactory().newContext(req, resp);
         boolean served = new WnDefaultStaticService(resolver, mimes).serve(ctx);
-        assertTrue("静态服务应当命中 " + path, served);
+        if (expectServed)
+            assertTrue("静态服务应当命中 " + path, served);
+        else
+            assertFalse("静态服务不应当命中 " + path, served);
         return resp;
     }
 
@@ -284,6 +328,7 @@ public class WnDefaultStaticServiceTest {
             map.put("mp4", "video/mp4");
             map.put("webm", "video/webm");
             map.put("mp3", "audio/mpeg");
+            map.put("ico", "image/x-icon");
         }
 
         @Override

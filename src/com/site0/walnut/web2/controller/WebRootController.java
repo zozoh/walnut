@@ -22,6 +22,9 @@ import com.site0.walnut.mvc.WnIoStaticResolver;
  * 统一 {@code /**} 兜底控制器：内部处理 {@code /}、{@code /favicon}、{@code /favicon.ico}、
  * {@code /u/version}、{@code /u/runtime} 与静态资源。
  * <p>
+ * C 类站点的 {@code /favicon} / {@code /favicon.ico} 优先取站点根目录的 {@code favicon.ico}，
+ * 未命中再回退内核默认图标。
+ * <p>
  * 静态/C 记录命中由 {@link WnDefaultStaticService} 直接写响应；
  * 未命中抛 {@link WnMvcFilterException}(404)，由 {@code WnMvcChain.fail} 按页面/API
  * 渲染错误体（页面 HTML / API JSON）。
@@ -35,8 +38,13 @@ public class WebRootController extends AbstractWnController {
         String path = ctx.request().getPath();
         if ("/".equals(path))
             return __root(ctx);
-        if ("/favicon".equals(path) || "/favicon.ico".equals(path))
+        if ("/favicon".equals(path) || "/favicon.ico".equals(path)) {
+            // C 记录：先试站点自己的 favicon.ico，未命中再回退内核默认图标
+            if ("yes".equals(ctx.request().getAttr("wn_www_static"))
+                && __static_service(ctx).serve(ctx))
+                return null;
             return __favicon(ctx);
+        }
         if ("/u/version".equals(path))
             return __version(ctx);
         if ("/u/runtime".equals(path))
@@ -85,13 +93,15 @@ public class WebRootController extends AbstractWnController {
 
     private WnMvcView __any(WnMvcContext ctx, String path) {
         // 静态服务：C 记录静态站点（原 webRoot 真实文件来源已随 WebContent 弃用移除）
-        WnDefaultStaticService staticService = new WnDefaultStaticService(new WnIoStaticResolver(ctx.io()),
-                                                                          ctx.mimes());
-        if (staticService.serve(ctx))
+        if (__static_service(ctx).serve(ctx))
             return null;
 
         // 未命中：抛 404，由 Chain.fail 按页面/API 渲染
         throw new WnMvcFilterException(404, "e.mvc.nofound", "no route: " + path);
+    }
+
+    private WnDefaultStaticService __static_service(WnMvcContext ctx) {
+        return new WnDefaultStaticService(new WnIoStaticResolver(ctx.io()), ctx.mimes());
     }
 
     // ----------------------------------------------------------------------

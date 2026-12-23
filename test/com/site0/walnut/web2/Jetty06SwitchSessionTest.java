@@ -359,6 +359,40 @@ public class Jetty06SwitchSessionTest {
                       parent);
     }
 
+    @Test
+    public void t20_c_record_favicon_prefers_site_then_kernel() throws IOException {
+        FakeStaticIo io = new FakeStaticIo();
+        factory.io(io);
+        io.files.put("index.html", file("index.html", "text/html"));
+        io.files.put("favicon.ico", file("favicon.ico", "image/x-icon"));
+        for (String path : new String[]{"/favicon.ico", "/favicon"}) {
+            MockWnMvcResponse resp = dispatch(cRecord(path));
+            assertEquals(200, resp.status());
+            assertEquals("image/x-icon", resp.header("Content-Type"));
+            assertEquals("favicon.ico", resp.bodyString());
+        }
+
+        // 站点没有 favicon.ico：回退内核默认图标，不能拿 index.html 冒充
+        io.files.remove("favicon.ico");
+        byte[] kernel;
+        try (InputStream in = WebRootController.class.getResourceAsStream(
+                "/com/site0/walnut/web2/favicon.ico")) {
+            assertNotNull(in);
+            kernel = in.readAllBytes();
+        }
+        for (String path : new String[]{"/favicon.ico", "/favicon"}) {
+            MockWnMvcResponse resp = dispatch(cRecord(path));
+            assertEquals(200, resp.status());
+            assertEquals("image/x-icon", resp.header("Content-Type"));
+            assertArrayEquals(kernel, resp.bodyBytes());
+        }
+
+        // 非 C 记录维持原行为：内核默认图标
+        MockWnMvcResponse resp = dispatch(req("GET", "/favicon.ico"));
+        assertEquals(200, resp.status());
+        assertArrayEquals(kernel, resp.bodyBytes());
+    }
+
     private MockWnMvcResponse dispatch(MockWnMvcRequest req, WnMvcFilter... filters) {
         List<WnMvcFilter> head = new ArrayList<>();
         head.add(new CreateMvcContextFilter(new WnLoginAuthLookup(auth), factory.io()));
