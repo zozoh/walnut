@@ -17,11 +17,9 @@ import com.site0.walnut.WnVersion;
  * Walnut 节点侧 1.2 agent-walnut 契约的服务门面（实现指导见 wn-cloud 的 1.3 wnode）。
  *
  * <p>
- * 四个接口函数 {@link #ping()}, {@link #info(String, boolean, boolean)},
- * {@link #schema(List, boolean)}, {@link #init(List)} 返回的是强类型 POJO（契约的
- * {@code data} 对象），不是带 {@code ok} 的 AjaxReturn 信封，也不是临时拼的 NutMap。
- * 信封（以及令牌、来源、配置的检查）由 HTTP 控制器负责；{@code wnode} 命令负责控制台侧
- * 的角色检查。
+ * 四个接口函数 {@link #ping()}, {@link #info(String, boolean, boolean)}, {@link #schema(List, boolean)},
+ * {@link #init(List)} 返回的是强类型 POJO（契约的 {@code data} 对象），不是带 {@code ok} 的 AjaxReturn 信封，也不是临时拼的
+ * NutMap。 信封（以及令牌、来源、配置的检查）由 HTTP 控制器负责；{@code wnode} 命令负责控制台侧 的角色检查。
  * </p>
  *
  * <p>
@@ -41,8 +39,6 @@ public class WNodeService {
 
     public static final String PROTOCOL_SCHEMA = "WN-NODE-SCHEMA/1";
 
-    private final WnServiceHolder services;
-
     private final WNodeSchemaService schemas;
 
     private final WNodeInitService inits;
@@ -50,7 +46,6 @@ public class WNodeService {
     private final WNodeDomainInfoService domains;
 
     public WNodeService(WnServiceHolder services) {
-        this.services = services;
         this.schemas = new WNodeSchemaService(services);
         this.domains = new WNodeDomainInfoService(services, schemas);
         this.inits = new WNodeInitService(services, domains);
@@ -82,8 +77,8 @@ public class WNodeService {
      *
      * <p>
      * {@code reloadSchema=true} 时先按 DAO 重算该域的 schema（成功写新对象，失败保留旧对象），
-     * 再组装摘要；{@code reloadSchema=false} 时不连库，只读已有 schema 缓存。
-     * {@code forceCheck=true} 时忽略 check-domain 的一小时缓存，强制重新执行检测脚本。
+     * 再组装摘要；{@code reloadSchema=false} 时不连库，只读已有 schema 缓存。 {@code forceCheck=true} 时忽略
+     * check-domain 的一小时缓存，强制重新执行检测脚本。
      * </p>
      *
      * @param domain
@@ -120,8 +115,7 @@ public class WNodeService {
      * 查看一组域的 schema（{@code wnode <domain>... @schema} 用）。
      *
      * <p>
-     * 域清单必须由调用者明确指明，服务不做全域枚举，也不缓存域清单。整个响应的成功只表示
-     * 请求已处理；每个 DAO 的结果看 {@code domains[].daos[].ok}。
+     * 域清单必须由调用者明确指明，服务不做全域枚举，也不缓存域清单。整个响应的成功只表示 请求已处理；每个 DAO 的结果看 {@code domains[].daos[].ok}。
      * </p>
      *
      * @param domainNames
@@ -147,8 +141,7 @@ public class WNodeService {
      * 对一个或多个域执行 <code>app init</code>。
      *
      * <p>
-     * 按请求顺序逐个执行；权限检查、锁与错误语义在服务实现里。返回与请求顺序一致的
-     * 初始化结果列表（单域由外层按契约决定是否折成对象）。
+     * 按请求顺序逐个执行；权限检查、锁与错误语义在服务实现里。返回与请求顺序一致的 初始化结果列表（单域由外层按契约决定是否折成对象）。
      * </p>
      *
      * @param domainNames

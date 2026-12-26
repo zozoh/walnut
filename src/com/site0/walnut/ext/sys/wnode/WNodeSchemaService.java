@@ -23,7 +23,6 @@ import com.site0.walnut.ext.sys.wnode.schema.WNodeSchemaJson;
 import com.site0.walnut.ext.sys.wnode.schema.WNodeSchemaProvider;
 import com.site0.walnut.ext.sys.wnode.schema.WNodeSchemaProviders;
 import com.site0.walnut.login.usr.WnUser;
-import com.site0.walnut.util.Wn;
 import com.site0.walnut.util.Ws;
 import com.site0.walnut.util.Wsum;
 

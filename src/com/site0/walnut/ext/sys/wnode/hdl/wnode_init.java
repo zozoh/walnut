@@ -1,6 +1,5 @@
 package com.site0.walnut.ext.sys.wnode.hdl;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import com.site0.walnut.ext.sys.wnode.WNodeNames;
