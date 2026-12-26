@@ -1,43 +1,68 @@
-# 过滤器简介
+﻿# 过滤器简介
 
-`@info` 模拟 `/wnode/v1/info`：查看一个域的版本、域主用户、数据源摘要和 `check-domain` 结果。
+`@info` 模拟 `/wnode/v1/info`：查看一个或多个域的版本、域主用户、数据源摘要和 `check-domain` 结果。
 
 # 用法
 
 ```bash
-wnode @info <domain> [-reload-schema] [-force-check] [-cqn]
-  # <domain>         # 必填，要查看的域名
-  # -reload-schema   # 重算该域的 schema；默认读已有缓存，不连库
+wnode <domain>... @info [-reload-schema] [-force-check] [-cqn]
+  # <domain>         # 必填，要查看的域名；可以给 1-n 个
+  # -reload-schema   # 先重算这些域的 schema；默认读已有缓存，不连库
   # -force-check     # 忽略 check-domain 缓存，强制重跑检测脚本
   # -cqn             # JSON 输出格式开关
 ```
 
-域名缺失或不合法时报 `e.wnode.info.bad_req`；域不存在时报 `e.wnode.info.domain_not_found`。
-
-# 输出
-
-输出字段与 1.2 契约的 `/wnode/v1/info` `data` 一致：
-
-| 字段 | 说明 |
-|---|---|
-| `protocol` | 固定为 `WN-NODE-INFO/1` |
-| `serverTime` | 服务器当前时间（UTC） |
-| `walnut` | `{version, alias}` |
-| `name` | 域名 |
-| `version` | `domain.version.json` 的版本 |
-| `layout-fingerprint` | `domain.version.json` 的布局指纹 |
-| `init-at` | `domain.version.json` 对象的 `lm`（初始化时间） |
-| `owner` | 域主用户元数据（参考 `me -json`） |
-| `daos[]` | 有 schema 缓存的 DAO 摘要：`name`、`type`、`database`、`history`、`schema`、`tables`、`views`、`glanceAt` |
-| `check-domain` | 检测脚本的结果对象；没有或执行失败时为 `null` |
+一个域输出一个对象，多个域输出按参数顺序排列的数组。域名缺失或不合法时报 `e.wnode.info.bad_req`；域不存在时报 `e.wnode.info.domain_not_found`。
 
 # 权限
 
-`root` / `wnode` 组的成员及以上可查任意域；域管理员只能查自己的域。
+`root` / `wnode` 组的成员及以上可查任意域；其他用户必须是所查每个域对应组的 `ADMIN`。
 
 # 示例
 
+```json5
+> wnode demo @info
+{
+  "protocol": "WN-NODE-INFO/1",         // 响应协议
+  "serverTime": "2026-12-19T08:00:00Z", // 服务器当前时间（UTC，带 Z）
+  "walnut": {                           // 本机 Walnut 版本信息
+    "version": "16.45",                 // 版本号
+    "alias": "DEV"                      // 版本代号
+  },
+  "name": "demo",                       // 域名
+  "version": "1.1.17",                  // ~/.domain/domain.version.json 的 version
+  "layout-fingerprint": "30d58920...",  // 同文件的 layout-fingerprint
+  "init-at": "2026-12-19T08:00:00",     // domain.version.json 对象的 lm（UTC，无时区后缀）
+  "owner": {                            // 域主用户，WnUser.toBean(WnRoleLoader) 的结果
+    "nm": "demo",                       // 用户名
+    "email": "zozoh@qq.com",            // 邮箱
+    "roles": { "demo": "ADMIN" },       // 该用户在各个组的角色
+    "mainRole": "ADMIN"                 // 主组角色
+  },
+  "daos": [                             // 已有 schema 缓存的 DAO 摘要；没有缓存的不列
+    {
+      "name": "default",                // DAO 名
+      "type": "mysql",                  // JDBC URL 的协议类型
+      "database": "demo",               // JDBC URL 的数据库名
+      "history": "~/.domain/hislog.json", // dao.json 里的 history 配置
+      "schema": "fa48501d4e9...",       // schema 缓存文件内容字节的 SHA1
+      "tables": 98,                     // definition.tables 的数量
+      "views": 5,                       // definition.views 的数量
+      "glanceAt": "2026-12-19T08:00:00" // 最近一次生成时间（缓存对象的 lm）
+    }
+  ],
+  "check-domain": {                     // check-domain.js 的标准输出（AjaxReturn）；没有脚本或失败时为 null
+    "ok": true,                         // 脚本执行是否成功
+    "data": {                           // 脚本返回的状态对象
+      "ls-attachments": true,
+      "fail-mails": 0
+    }
+  }
+}
+```
+
+多个域时输出数组，每个元素与上面的对象同形，例如：
+
 ```bash
-wnode @info demo -cqn
-wnode @info demo -reload-schema -force-check
+wnode demo1 demo2 @info -cqn
 ```

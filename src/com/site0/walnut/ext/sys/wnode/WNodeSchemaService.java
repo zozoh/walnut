@@ -2,11 +2,13 @@ package com.site0.walnut.ext.sys.wnode;
 
 import java.util.List;
 
-import org.nutz.lang.util.NutMap;
 import org.nutz.web.WebException;
 
 import com.site0.walnut.api.box.WnServiceHolder;
 import com.site0.walnut.api.err.Er;
+import com.site0.walnut.ext.sys.wnode.bean.WNodeDaoInfo;
+import com.site0.walnut.ext.sys.wnode.bean.WNodeSchemaDaoInfo;
+import com.site0.walnut.ext.sys.wnode.bean.WNodeSchemaInfo;
 
 /**
  * 1.2 契约的 schema 描述对象：读取与重算。
@@ -34,21 +36,27 @@ public class WNodeSchemaService {
     }
 
     /**
-     * 按给定域清单逐个重算 schema，返回 {@code /wnode/v1/schema} 的 data：
-     * {@code {protocol: "WN-NODE-SCHEMA/1", serverTime, domains: [{name, daos: [...]}]}}。
+     * 按给定域清单读取或重算 schema，返回 {@code /wnode/v1/schema} 的 data POJO。
      *
      * <p>
-     * 整个响应成功只表示请求已处理；每个 DAO 看自己的 {@code ok}。成功项：
+     * {@code reloadSchema=false}：只读 {@code ~/.dao/schema-cache/<dao>.schema.json}
+     * 已有对象，不连库；没有 schema 缓存对象的 DAO 不列出。
+     * </p>
+     *
+     * <p>
+     * {@code reloadSchema=true}：按 DAO 连库重算并写新对象；成功项
      * {@code {name, ok:true, type, database, history, schema, tables, views, glanceAt, definition}}；
      * 失败项只带 {@code {name, ok:false, errCode, msg}}，例如
-     * {@code e.wnode.schema.dao_failed}。成功写新对象，失败保留旧对象（没有旧对象就不写）。
+     * {@code e.wnode.schema.dao_failed}。失败保留旧对象（没有旧对象就不写）。
      * </p>
      *
      * @param domainNames
-     *            要重算的域名（调用方已校验；按传入顺序返回，空列表返回空 domains）
+     *            要查看的域名（调用方已校验；按传入顺序返回）
+     * @param reloadSchema
+     *            是否连库重算
      * @return /wnode/v1/schema 的 data
      */
-    public NutMap schema(List<String> domainNames) {
+    public WNodeSchemaInfo schema(List<String> domainNames, boolean reloadSchema) {
         throw __notYet("schema");
     }
 
@@ -56,15 +64,15 @@ public class WNodeSchemaService {
      * 重算一个域的全部 DAO（{@code /info?reload-schema=true} 用）。
      *
      * <p>
-     * 与 {@link #schema(List)} 的 {@code daos[]} 同形，返回每个 DAO 的结果，成功项带
+     * 与 {@link #schema(List, boolean)} 的 {@code daos[]} 同形，返回每个 DAO 的结果，成功项带
      * {@code definition}，失败项只带 {@code name/ok/errCode/msg}。失败项保留旧缓存对象。
      * </p>
      *
      * @param domain
      *            域名
-     * @return 按 DAO 名列出的刷新结果
+     * @return 按 DAO 名列出的刷新结果 POJO
      */
-    public List<NutMap> refreshDomain(String domain) {
+    public List<WNodeSchemaDaoInfo> refreshDomain(String domain) {
         throw __notYet("refreshDomain");
     }
 
@@ -79,9 +87,9 @@ public class WNodeSchemaService {
      *
      * @param domain
      *            域名
-     * @return DAO 摘要列表
+     * @return DAO 摘要 POJO 列表
      */
-    public List<NutMap> summariesOf(String domain) {
+    public List<WNodeDaoInfo> summariesOf(String domain) {
         throw __notYet("summariesOf");
     }
 

@@ -1,5 +1,8 @@
 package com.site0.walnut.ext.sys.wnode;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.site0.walnut.api.err.Er;
 import com.site0.walnut.util.Ws;
 
@@ -33,6 +36,28 @@ public final class WNodeNames {
             throw Er.create(errCode, dao);
         }
         return nm;
+    }
+
+    /**
+     * 把命令/参数里的域名表（每个元素可以是半角逗号分隔的多个域名）展开并逐个检查。
+     */
+    public static List<String> checkDomains(String[] vals, String errCode) {
+        List<String> domains = new ArrayList<>();
+        if (null != vals) {
+            for (String val : vals) {
+                if (null == val) {
+                    continue;
+                }
+                String[] parts = val.split(",", -1);
+                for (String part : parts) {
+                    domains.add(checkDomain(part, errCode));
+                }
+            }
+        }
+        if (domains.isEmpty()) {
+            throw Er.create(errCode);
+        }
+        return domains;
     }
 
     private WNodeNames() {}

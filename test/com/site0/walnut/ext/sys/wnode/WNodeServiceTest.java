@@ -6,29 +6,32 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import org.junit.Test;
-import org.nutz.lang.util.NutMap;
 import org.nutz.web.WebException;
 
-import com.site0.walnut.WNodeService;
 import com.site0.walnut.WnVersion;
 import com.site0.walnut.api.box.WnServiceHolder;
+import com.site0.walnut.ext.sys.wnode.bean.WNodePingInfo;
 
+/**
+ * 不依赖数据库 / MongoDB 的纯单元测试：探活、输入校验、时间格式。
+ */
 public class WNodeServiceTest {
 
     @Test
     public void test_ping() {
         WNodeService service = new WNodeService(new WnServiceHolder());
 
-        NutMap data = service.ping();
-        String serverTime = data.getString("serverTime");
+        WNodePingInfo data = service.ping();
+        String serverTime = data.getServerTime();
         assertNotNull(serverTime);
         assertTrue(serverTime.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"));
 
-        NutMap walnut = data.getAs("walnut", NutMap.class);
-        assertEquals(WnVersion.get(), walnut.getString("version"));
-        assertEquals(WnVersion.alias(), walnut.getString("alias"));
+        assertEquals(WnVersion.get(), data.getWalnut().getVersion());
+        assertEquals(WnVersion.alias(), data.getWalnut().getAlias());
     }
 
     @Test
@@ -40,6 +43,18 @@ public class WNodeServiceTest {
         }
         catch (WebException e) {
             assertTrue(e.isKey("e.wnode.info.bad_req"));
+        }
+    }
+
+    @Test
+    public void test_schema_bad_req() {
+        WNodeService service = new WNodeService(new WnServiceHolder());
+        try {
+            service.schema(new ArrayList<String>(), false);
+            fail("should throw e.wnode.schema.bad_req");
+        }
+        catch (WebException e) {
+            assertTrue(e.isKey("e.wnode.schema.bad_req"));
         }
     }
 
@@ -64,6 +79,25 @@ public class WNodeServiceTest {
         }
         catch (WebException e) {
             assertTrue(e.isKey("e.wnode.info.bad_req"));
+        }
+    }
+
+    @Test
+    public void test_domain_list_in_main_args() {
+        List<String> domains = WNodeNames.checkDomains(new String[]{"demo1", "demo2"},
+                                                       "e.wnode.schema.bad_req");
+        assertEquals(Arrays.asList("demo1", "demo2"), domains);
+
+        List<String> more = WNodeNames.checkDomains(new String[]{"demo1,demo2"},
+                                                    "e.wnode.schema.bad_req");
+        assertEquals(Arrays.asList("demo1", "demo2"), more);
+
+        try {
+            WNodeNames.checkDomains(new String[0], "e.wnode.schema.bad_req");
+            fail("should throw when no domain");
+        }
+        catch (WebException e) {
+            assertTrue(e.isKey("e.wnode.schema.bad_req"));
         }
     }
 

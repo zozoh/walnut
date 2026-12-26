@@ -1,12 +1,12 @@
 package com.site0.walnut.ext.sys.wnode;
 
-import java.util.List;
-
-import org.nutz.lang.util.NutMap;
 import org.nutz.web.WebException;
+import org.nutz.web.ajax.AjaxReturn;
 
 import com.site0.walnut.api.box.WnServiceHolder;
 import com.site0.walnut.api.err.Er;
+import com.site0.walnut.ext.sys.wnode.bean.WNodeInfo;
+import com.site0.walnut.ext.sys.wnode.bean.WNodeInitInfo;
 import com.site0.walnut.login.usr.WnUser;
 
 /**
@@ -30,20 +30,6 @@ public class WNodeDomainInfoService {
     public WNodeDomainInfoService(WnServiceHolder services, WNodeSchemaService schemas) {
         this.services = services;
         this.schemas = schemas;
-    }
-
-    /**
-     * 列出节点上全部域名，供 {@code /schema} 全量重算使用。
-     *
-     * <p>
-     * TODO 待确认：候选实现是列 {@code /home} 下的目录名（一个用户就是一个域），还是走用户表。
-     * 需要排除哪些系统用户也要定。
-     * </p>
-     *
-     * @return 全部域名
-     */
-    public List<String> listDomains() {
-        throw __notYet("listDomains");
     }
 
     /**
@@ -74,7 +60,7 @@ public class WNodeDomainInfoService {
      *            是否强制重跑 check-domain 脚本
      * @return /wnode/v1/info 的 data
      */
-    public NutMap info(String domain, boolean forceCheck) {
+    public WNodeInfo info(String domain, boolean forceCheck) {
         throw __notYet("info");
     }
 
@@ -83,9 +69,9 @@ public class WNodeDomainInfoService {
      *
      * @param domain
      *            域名
-     * @return {@code {name, version, layout-fingerprint, init-at}}
+     * @return 版本留痕 POJO
      */
-    public NutMap versionOf(String domain) {
+    public WNodeInitInfo versionOf(String domain) {
         throw __notYet("versionOf");
     }
 
@@ -99,17 +85,17 @@ public class WNodeDomainInfoService {
      * </p>
      *
      * <p>
-     * TODO 待确认：脚本用什么执行（当前假设命令 {@code jsc}）、是否有入参/超时、
-     * 执行失败时是否也要写回缓存对象。
+     * 由域主用户身份执行 {@code jsc} 跑脚本（无入参）；stdout 必须是一整个 AjaxReturn
+     * JSON 对象。执行失败或 stdout 不是 JSON 对象 / 不是 AjaxReturn 时为 {@code null}。
      * </p>
      *
      * @param domain
      *            域名
      * @param forceCheck
      *            是否忽略缓存强制执行
-     * @return JSON 对象，或 {@code null}
+     * @return AjaxReturn，或 {@code null}
      */
-    public Object checkDomain(String domain, boolean forceCheck) {
+    public AjaxReturn checkDomain(String domain, boolean forceCheck) {
         throw __notYet("checkDomain");
     }
 

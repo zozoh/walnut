@@ -1,27 +1,27 @@
-package com.site0.walnut;
+package com.site0.walnut.ext.sys.wnode;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import org.nutz.lang.util.NutMap;
-
 import com.site0.walnut.api.box.WnServiceHolder;
 import com.site0.walnut.api.err.Er;
-import com.site0.walnut.ext.sys.wnode.WNodeDomainInfoService;
-import com.site0.walnut.ext.sys.wnode.WNodeInitService;
-import com.site0.walnut.ext.sys.wnode.WNodeNames;
-import com.site0.walnut.ext.sys.wnode.WNodeSchemaService;
-import com.site0.walnut.ext.sys.wnode.WNodeTime;
+import com.site0.walnut.ext.sys.wnode.bean.WNodeInfo;
+import com.site0.walnut.ext.sys.wnode.bean.WNodeInitInfo;
+import com.site0.walnut.ext.sys.wnode.bean.WNodePingInfo;
+import com.site0.walnut.ext.sys.wnode.bean.WNodeSchemaInfo;
+import com.site0.walnut.ext.sys.wnode.bean.WNodeWalnutInfo;
+import com.site0.walnut.WnVersion;
 
 /**
  * Walnut 节点侧 1.2 agent-walnut 契约的服务门面（实现指导见 wn-cloud 的 1.3 wnode）。
  *
  * <p>
  * 四个接口函数 {@link #ping()}, {@link #info(String, boolean, boolean)},
- * {@link #schema()}, {@link #init(java.util.List)} 返回的都是契约里的 {@code data}
- * 对象，不是带 {@code ok} 的 AjaxReturn 信封。信封（以及令牌、来源、配置的检查）
- * 由 HTTP 控制器负责；{@code wnode} 命令负责控制台侧的角色检查。
+ * {@link #schema(List, boolean)}, {@link #init(List)} 返回的是强类型 POJO（契约的
+ * {@code data} 对象），不是带 {@code ok} 的 AjaxReturn 信封，也不是临时拼的 NutMap。
+ * 信封（以及令牌、来源、配置的检查）由 HTTP 控制器负责；{@code wnode} 命令负责控制台侧
+ * 的角色检查。
  * </p>
  *
  * <p>
@@ -41,13 +41,13 @@ public class WNodeService {
 
     public static final String PROTOCOL_SCHEMA = "WN-NODE-SCHEMA/1";
 
-    private WnServiceHolder services;
+    private final WnServiceHolder services;
 
-    private WNodeSchemaService schemas;
+    private final WNodeSchemaService schemas;
 
-    private WNodeInitService inits;
+    private final WNodeInitService inits;
 
-    private WNodeDomainInfoService domains;
+    private final WNodeDomainInfoService domains;
 
     public WNodeService(WnServiceHolder services) {
         this.services = services;
@@ -63,27 +63,17 @@ public class WNodeService {
      * 不检查令牌、来源或 {@code wnode-enabled}；只有控制器才做这些检查。
      * </p>
      *
-     * @return {@code {serverTime, walnut: {version, alias}}}
+     * @return 探活 POJO
      */
-    public NutMap ping() {
-        NutMap walnut = new NutMap();
-        walnut.put("version", WnVersion.get());
-        walnut.put("alias", WnVersion.alias());
-
-        NutMap data = new NutMap();
-        data.put("serverTime", WNodeTime.serverTime());
-        data.put("walnut", walnut);
-        return data;
+    public WNodePingInfo ping() {
+        WNodeWalnutInfo walnut = new WNodeWalnutInfo(WnVersion.get(), WnVersion.alias());
+        return new WNodePingInfo(WNodeTime.serverTime(), walnut);
     }
 
     /**
      * 同 {@link #info(String, boolean, boolean)}，两个开关都取默认值 {@code false}。
-     *
-     * @param domain
-     *            域名
-     * @return /wnode/v1/info 的 data
      */
-    public NutMap info(String domain) {
+    public WNodeInfo info(String domain) {
         return this.info(domain, false, false);
     }
 
@@ -102,12 +92,9 @@ public class WNodeService {
      *            是否重算该域 schema
      * @param forceCheck
      *            是否强制重跑 check-domain 脚本
-     * @return /wnode/v1/info 的 data
-     * @throws org.nutz.web.WebException
-     *             缺域名或域名不合法时 {@code e.wnode.info.bad_req}；域不存在时
-     *             {@code e.wnode.info.domain_not_found}
+     * @return 域信息 POJO
      */
-    public NutMap info(String domain, boolean reloadSchema, boolean forceCheck) {
+    public WNodeInfo info(String domain, boolean reloadSchema, boolean forceCheck) {
         String dmn = WNodeNames.checkDomain(domain, "e.wnode.info.bad_req");
 
         if (reloadSchema) {
@@ -117,52 +104,58 @@ public class WNodeService {
     }
 
     /**
-     * 重算全部域的 schema。<code>/wnode/v1/schema</code> 与 <code>wnode @schema</code> 的 data。
+     * 查看一个域的 schema。<code>/wnode/v1/schema</code> 的 data。
      *
-     * <p>
-     * 整个响应的成功只表示请求已处理；每个 DAO 的结果看 {@code domains[].daos[].ok}。
-     * </p>
-     *
-     * @return {@code {protocol, serverTime, domains: [{name, daos: [...]}]}}
+     * @param domain
+     *            域名
+     * @param reloadSchema
+     *            {@code false} 只读已有 schema 缓存；{@code true} 连库重算
+     * @return /wnode/v1/schema 的 data POJO
      */
-    public NutMap schema() {
-        List<String> names = domains.listDomains();
-        return this.schema(names);
+    public WNodeSchemaInfo schema(String domain, boolean reloadSchema) {
+        return this.schema(Arrays.asList(domain), reloadSchema);
     }
 
     /**
-     * 只重算指定的域。命令层给非全局管理员收窄范围时会用到。
+     * 查看一组域的 schema（{@code wnode <domain>... @schema} 用）。
+     *
+     * <p>
+     * 域清单必须由调用者明确指明，服务不做全域枚举，也不缓存域清单。整个响应的成功只表示
+     * 请求已处理；每个 DAO 的结果看 {@code domains[].daos[].ok}。
+     * </p>
      *
      * @param domainNames
-     *            域名列表
-     * @return {@code {protocol, serverTime, domains: [...]}}
+     *            域名列表，至少一个
+     * @param reloadSchema
+     *            {@code false} 只读缓存；{@code true} 连库重算
+     * @return /wnode/v1/schema 的 data POJO
      */
-    public NutMap schema(List<String> domainNames) {
+    public WNodeSchemaInfo schema(List<String> domainNames, boolean reloadSchema) {
         List<String> names = new ArrayList<>();
         if (null != domainNames) {
             for (String domain : domainNames) {
                 names.add(WNodeNames.checkDomain(domain, "e.wnode.schema.bad_req"));
             }
         }
-        return schemas.schema(names);
+        if (names.isEmpty()) {
+            throw Er.create("e.wnode.schema.bad_req");
+        }
+        return schemas.schema(names, reloadSchema);
     }
 
     /**
      * 对一个或多个域执行 <code>app init</code>。
      *
      * <p>
-     * 按请求顺序逐个执行。单域返回一个 data 对象，多域返回按请求顺序排列的
-     * data 数组（每项与单域 data 同形，含 {@code name}）。任一域失败即抛错，
-     * 前面已经生效的域不回滚也不重放。
+     * 按请求顺序逐个执行；权限检查、锁与错误语义在服务实现里。返回与请求顺序一致的
+     * 初始化结果列表（单域由外层按契约决定是否折成对象）。
      * </p>
      *
      * @param domainNames
      *            域名，至少一个
-     * @return 单域为 {@link NutMap}，多域为 {@code List<NutMap>}
-     * @throws org.nutz.web.WebException
-     *             缺域名或域名不合法时 {@code e.wnode.init.bad_req}
+     * @return 初始化结果列表
      */
-    public Object init(String... domainNames) {
+    public List<WNodeInitInfo> init(String... domainNames) {
         if (null == domainNames) {
             return this.init(new ArrayList<String>());
         }
@@ -171,12 +164,8 @@ public class WNodeService {
 
     /**
      * 同 {@link #init(String...)}。
-     *
-     * @param domainNames
-     *            域名列表，按请求顺序逐个执行
-     * @return 单域为 {@link NutMap}，多域为 {@code List<NutMap>}
      */
-    public Object init(List<String> domainNames) {
+    public List<WNodeInitInfo> init(List<String> domainNames) {
         List<String> names = new ArrayList<>();
         if (null != domainNames) {
             for (String domain : domainNames) {
@@ -186,12 +175,7 @@ public class WNodeService {
         if (names.isEmpty()) {
             throw Er.create("e.wnode.init.bad_req");
         }
-
-        List<NutMap> results = inits.init(names);
-        if (results.size() == 1) {
-            return results.get(0);
-        }
-        return results;
+        return inits.init(names);
     }
 
 }

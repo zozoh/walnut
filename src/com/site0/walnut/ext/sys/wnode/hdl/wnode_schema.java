@@ -1,33 +1,28 @@
 package com.site0.walnut.ext.sys.wnode.hdl;
 
-import java.util.Collections;
+import java.util.List;
 
-import org.nutz.lang.util.NutMap;
-
-import com.site0.walnut.WNodeService;
+import com.site0.walnut.ext.sys.wnode.WNodeNames;
+import com.site0.walnut.ext.sys.wnode.WNodeService;
+import com.site0.walnut.ext.sys.wnode.bean.WNodeSchemaInfo;
 import com.site0.walnut.impl.box.JvmHdlContext;
 import com.site0.walnut.impl.box.JvmHdlParamArgs;
 import com.site0.walnut.impl.box.WnSystem;
 
 /**
- * {@code wnode @schema}：模拟 {@code /wnode/v1/schema}。
- *
- * <p>
- * root / wnode 组可以做全域重算；域管理员只重算自己所在的域（缩小后的 domains 列表）。
- * </p>
+ * {@code wnode demo @schema}：模拟 {@code /wnode/v1/schema}。
  */
-@JvmHdlParamArgs("cqn")
+@JvmHdlParamArgs(value = "cqn", regex = "^(reload-schema)$")
 public class wnode_schema extends WNodeHdl {
 
     @Override
     public void invoke(WnSystem sys, JvmHdlContext hc) throws Exception {
+        List<String> domains = WNodeNames.checkDomains(hc.params.vals,
+                                                       "e.wnode.schema.bad_req");
+        boolean reloadSchema = hc.params.is("reload-schema");
+
         WNodeService service = this.service(hc);
-        NutMap data;
-        if (this.isGlobalAdmin(hc)) {
-            data = service.schema();
-        } else {
-            data = service.schema(Collections.singletonList(this.myDomain(hc)));
-        }
+        WNodeSchemaInfo data = service.schema(domains, reloadSchema);
         this.output(sys, hc, data);
     }
 

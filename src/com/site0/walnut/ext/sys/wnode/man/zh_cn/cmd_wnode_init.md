@@ -5,34 +5,35 @@
 # 用法
 
 ```bash
-wnode @init <domain>[,<domain>...] ... [-cqn]
-  # <domain>  # 必填；一个参数可以是单个域名，也可以是半角逗号分隔的多个域名
+wnode <domain>... @init [-cqn]
+  # <domain>  # 必填，要初始化的域名；可以给 1-n 个
   # -cqn      # JSON 输出格式开关
 ```
 
-多个域按展开后的顺序逐个初始化；单域输出一个对象，多域输出按请求顺序排列的数组。某个域失败时整条命令报错，前面已经成功的结果不回滚。
+多个域按参数顺序逐个初始化；单域输出一个对象，多域输出按请求顺序排列的数组。某个域失败时整条命令报错，前面已经成功的结果不回滚。同一域同一时间只允许一个初始化（域级锁）。
 
-域名缺失或不合法时报 `e.wnode.init.bad_req`。
-
-# 输出
-
-每项是初始化后的 `domain.version.json` 内容，再加上域名：
-
-| 字段 | 说明 |
-|---|---|
-| `name` | 域名 |
-| `version` | 初始化后的版本 |
-| `layout-fingerprint` | 初始化后的布局指纹 |
-| `init-at` | 初始化时间，即 `domain.version.json` 对象的 `lm` |
+省略域名时报 `e.wnode.init.bad_req`。
 
 # 权限
 
-`root` / `wnode` 组的成员及以上可初始化任意域；域管理员只能初始化自己的域。
+`root` / `wnode` 组的成员及以上可初始化任意域；其他用户必须是所初始化每个域对应组的 `ADMIN`。
 
 # 示例
 
-```bash
-wnode @init demo
-wnode @init demo,report -cqn
-wnode @init demo report
+```json5
+> wnode demo @init
+{
+  "name": "demo",                       // 域名
+  "version": "1.1.17",                  // 初始化后的 domain.version.json 的 version
+  "layout-fingerprint": "30d58920...",  // 初始化后的 layout-fingerprint
+  "init-at": "2026-12-19T08:00:00"      // 初始化时间，即 domain.version.json 对象的 lm（UTC，无时区后缀）
+}
 ```
+
+多个域：
+
+```bash
+wnode demo1 demo2 @init -cqn
+```
+
+输出是按参数顺序排列的数组，每个元素与上面的对象同形。

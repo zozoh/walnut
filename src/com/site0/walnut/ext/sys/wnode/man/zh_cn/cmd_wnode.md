@@ -1,32 +1,43 @@
 # 命令简介
 
-`wnode` 是 Walnut 节点侧 1.2 agent-walnut 契约的控制台命令，供管理员在 `wn-term` 里直接探活、查看域信息、重算 schema、执行 `app init`。
+`wnode` 是 Walnut 节点侧 1.2 agent-walnut 契约的控制台命令，供管理员在 `wn-term` 里直接探活、查看域信息、查看或重算 schema、执行 `app init`。
 
 它和本机 HTTP 接口 `/wnode/v1/*` 共用 `WNodeService`，但不走 HTTP 的令牌、来源地址和 `wnode-*` 配置检查。
+
+域写在主命令参数里，可以给 1-n 个，放在 `@子命令` 前面：
+
+```bash
+wnode demo @schema
+wnode demo1 demo2 @schema
+```
 
 # 权限
 
 - `root` 组或 `wnode` 组的成员及以上（MEMBER、ADMIN）：可以操作任意域。
-- 否则必须是自己所在域（主组）的 `ADMIN`，且只能操作自己的域。
+- 其他用户：`@info`、`@schema`、`@init` 指定的**每个域**，都必须是该域对应组的 `ADMIN`。
+- `@ping` 只要求有登录身份。
 
 # 用法
 
 ```bash
 wnode @ping   [-cqn]
-wnode @info   <domain> [-reload-schema] [-force-check] [-cqn]
-wnode @schema [-cqn]
-wnode @init   <domain>[,<domain>...] ... [-cqn]
+wnode <domain>... @info   [-reload-schema] [-force-check] [-cqn]
+wnode <domain>... @schema [-reload-schema] [-cqn]
+wnode <domain>... @init   [-cqn]
 ```
 
-子命令也可以写成不带 `@` 的形式，譬如 `wnode ping`。
-
-`-cqn` 等 JSON 输出参数与其它命令一致。输出的是契约里的 `data` 对象，不是带 `ok` 的 AjaxReturn 外壳。
+- `<domain>...`：必填，1-n 个域名。
+- `-reload-schema`：默认只读已有 schema 缓存，不连库；带此参数才连库重算并写回。
+- `-force-check`：忽略 `check-domain` 的一小时缓存，强制重跑检测脚本。
+- `-cqn` 等 JSON 输出参数与其它命令一致。
+- 输出的是契约里的 `data` 对象，不是带 `ok` 的 AjaxReturn 外壳。
+- `@info` / `@init` 指定多个域时输出数组（按参数顺序）；`@schema` 的输出始终带 `domains[]`。
 
 # 过滤器列表
 
 ```bash
 @ping     # 模拟探活
 @info     # 查看域信息
-@schema   # 重算域 schema
+@schema   # 查看或重算域 schema
 @init     # 执行 app init
 ```
