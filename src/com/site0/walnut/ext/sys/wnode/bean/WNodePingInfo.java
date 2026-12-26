@@ -6,7 +6,7 @@ package com.site0.walnut.ext.sys.wnode.bean;
 public class WNodePingInfo {
 
     /**
-     * 服务器当前时间（UTC，带 {@code Z}）。
+     * 服务器当前时间（UTC，不带 {@code Z}）。
      */
     private String serverTime;
 

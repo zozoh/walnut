@@ -146,11 +146,11 @@ public class WNodeServiceBehaviorTest extends BaseBoxTest {
         WNodeInfo info = service.info(domain, false, false);
 
         assertEquals("WN-NODE-INFO/1", info.getProtocol());
-        assertTrue(info.getServerTime().matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"));
+        assertTrue(info.getServerTime().matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"));
         assertEquals("demo", info.getName());
         assertEquals("1.1.17", info.getVersion());
         assertEquals("fp-demo-001", info.getLayoutFingerprint());
-        assertEquals(WNodeTime.noOffset(oVersion.lastModified()), info.getInitAt());
+        assertEquals(WNodeTime.utc(oVersion.lastModified()), info.getInitAt());
         assertNotNull(info.getWalnut());
 
         // owner 用 WnUser.toBean(WnRoleLoader)
@@ -169,7 +169,7 @@ public class WNodeServiceBehaviorTest extends BaseBoxTest {
         assertEquals(sha1Hex(cacheBytes), dao.getSchema());
         assertEquals(1, dao.getTables());
         assertEquals(0, dao.getViews());
-        assertEquals(WNodeTime.noOffset(oCache.lastModified()), dao.getGlanceAt());
+        assertEquals(WNodeTime.utc(oCache.lastModified()), dao.getGlanceAt());
         assertNull(info.getCheckDomain());
     }
 
@@ -256,7 +256,7 @@ public class WNodeServiceBehaviorTest extends BaseBoxTest {
         WNodeSchemaInfo data = service.schema(Collections.singletonList(domain), false);
 
         assertEquals("WN-NODE-SCHEMA/1", data.getProtocol());
-        assertTrue(data.getServerTime().matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"));
+        assertTrue(data.getServerTime().matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"));
         assertEquals(1, data.getDomains().size());
         WNodeSchemaDomainInfo dmn = data.getDomains().get(0);
         assertEquals(domain, dmn.getName());
@@ -271,7 +271,7 @@ public class WNodeServiceBehaviorTest extends BaseBoxTest {
         assertEquals(sha1Hex(cacheBytes), dao.getSchema());
         assertEquals(Integer.valueOf(1), dao.getTables());
         assertEquals(Integer.valueOf(0), dao.getViews());
-        assertEquals(WNodeTime.noOffset(oCache.lastModified()), dao.getGlanceAt());
+        assertEquals(WNodeTime.utc(oCache.lastModified()), dao.getGlanceAt());
         assertNotNull(dao.getDefinition());
         assertEquals("utf8mb4", dao.getDefinition().getDefaultCharset());
         assertEquals("InnoDB", dao.getDefinition().getDefaultEngine());
@@ -349,7 +349,7 @@ public class WNodeServiceBehaviorTest extends BaseBoxTest {
         String versionPath = "/home/" + domain + "/.domain/domain.version.json";
         WnObj oVer = io.check(null, versionPath);
         assertNotNull(oVer);
-        assertEquals(WNodeTime.noOffset(oVer.lastModified()), info.getInitAt());
+        assertEquals(WNodeTime.utc(oVer.lastModified()), info.getInitAt());
 
         long firstLm = oVer.lastModified();
         Wlang.sleep(20);
@@ -357,7 +357,7 @@ public class WNodeServiceBehaviorTest extends BaseBoxTest {
         WnObj oVer2 = io.check(null, versionPath);
         assertTrue("init should touch domain.version.json so lm advances",
                    oVer2.lastModified() > firstLm);
-        assertEquals(WNodeTime.noOffset(oVer2.lastModified()), list2.get(0).getInitAt());
+        assertEquals(WNodeTime.utc(oVer2.lastModified()), list2.get(0).getInitAt());
     }
 
     @Test

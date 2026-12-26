@@ -26,11 +26,11 @@ public class WNodeJsonTest {
 
     @Test
     public void test_ping_json_shape() {
-        WNodeWalnutInfo walnut = new WNodeWalnutInfo("16.44", "DEV");
-        WNodePingInfo ping = new WNodePingInfo("2026-12-19T08:00:00Z", walnut);
+        WNodeWalnutInfo walnut = new WNodeWalnutInfo("16.46", "DEV");
+        WNodePingInfo ping = new WNodePingInfo("2026-12-19T08:00:00", walnut);
         String json = Json.toJson(ping, JsonFormat.compact());
-        assertEquals("{\"serverTime\":\"2026-12-19T08:00:00Z\","
-                     + "\"walnut\":{\"version\":\"16.44\",\"alias\":\"DEV\"}}",
+        assertEquals("{\"serverTime\":\"2026-12-19T08:00:00\","
+                     + "\"walnut\":{\"version\":\"16.46\",\"alias\":\"DEV\"}}",
                      json);
     }
 

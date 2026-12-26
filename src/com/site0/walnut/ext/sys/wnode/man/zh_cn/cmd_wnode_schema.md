@@ -25,7 +25,7 @@ wnode <domain>... @schema [-reload-schema] [-cqn]
 > wnode demo @schema
 {
   "protocol": "WN-NODE-SCHEMA/1",       // 响应协议
-  "serverTime": "2026-12-19T08:00:00Z", // 服务器当前时间（UTC，带 Z）
+  "serverTime": "2026-12-19T08:00:00",  // 服务器当前时间（UTC，不带 Z）
   "domains": [                          // 域名可以给多个；按参数顺序
     {
       "name": "demo",                   // 域名

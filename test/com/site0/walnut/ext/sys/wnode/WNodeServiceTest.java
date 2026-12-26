@@ -28,7 +28,7 @@ public class WNodeServiceTest {
         WNodePingInfo data = service.ping();
         String serverTime = data.getServerTime();
         assertNotNull(serverTime);
-        assertTrue(serverTime.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"));
+        assertTrue(serverTime.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"));
 
         assertEquals(WnVersion.get(), data.getWalnut().getVersion());
         assertEquals(WnVersion.alias(), data.getWalnut().getAlias());
@@ -103,8 +103,8 @@ public class WNodeServiceTest {
 
     @Test
     public void test_time() {
-        assertEquals("1970-01-01T00:00:00Z", WNodeTime.utc(0));
-        assertEquals("1970-01-01T00:00:00", WNodeTime.noOffset(0));
+        assertEquals("1970-01-01T00:00:00", WNodeTime.utc(0));
+        assertTrue(WNodeTime.serverTime().matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"));
     }
 
 }

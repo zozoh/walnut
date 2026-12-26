@@ -1,4 +1,4 @@
-﻿# 过滤器简介
+# 过滤器简介
 
 `@info` 模拟 `/wnode/v1/info`：查看一个或多个域的版本、域主用户、数据源摘要和 `check-domain` 结果。
 
@@ -24,9 +24,9 @@ wnode <domain>... @info [-reload-schema] [-force-check] [-cqn]
 > wnode demo @info
 {
   "protocol": "WN-NODE-INFO/1",         // 响应协议
-  "serverTime": "2026-12-19T08:00:00Z", // 服务器当前时间（UTC，带 Z）
+  "serverTime": "2026-12-19T08:00:00",  // 服务器当前时间（UTC，不带 Z）
   "walnut": {                           // 本机 Walnut 版本信息
-    "version": "16.45",                 // 版本号
+    "version": "16.46",                 // 版本号
     "alias": "DEV"                      // 版本代号
   },
   "name": "demo",                       // 域名
