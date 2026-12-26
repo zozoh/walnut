@@ -47,7 +47,7 @@ public class ZParams implements Cloneable {
      * 解析传入的参数表
      * 
      * <pre>
-     * 如果参数以 "-" 开头，则所谓名值对的键。
+     * 如果参数以 "-" 开头，则所谓名值对的键；一个或两个横线等价（-xxx 与 --xxx）。
      * 如果后面接着一个 "-" 开头的参数，则认为当前项目是布尔
      * 当然，如果给入的参数 boolChars 或者 boolRegex 匹配上了这个参数，也认为是布尔
      * </pre>
@@ -78,10 +78,10 @@ public class ZParams implements Cloneable {
             }
 
             // 预编译 boolChars，如果匹配这个正则表达式的参数，将被认为是一个布尔参数
-            // 支持 -bish 这样的组合形式
+            // 支持 -bish / --bish 这样的组合形式
             Pattern bool_char = null;
             if (!Ws.isBlank(boolChars)) {
-                bool_char = Pattern.compile("^-([" + boolChars + "]+)$");
+                bool_char = Pattern.compile("^--?([" + boolChars + "]+)$");
             }
 
             // 参数表 ...

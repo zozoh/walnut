@@ -5,9 +5,9 @@
 # 用法
 
 ```bash
-wnode <domain>... @init [--json]
+wnode <domain>... @init [--cqn]
   # <domain>  # 必填，要初始化的域名；可以给 1-n 个
-  # --json    # JSON 输出开关
+  # --cqn    # JSON 输出格式开关
 ```
 
 多个域按参数顺序逐个初始化；单域输出一个对象，多域输出按请求顺序排列的数组。某个域失败时整条命令报错，前面已经成功的结果不回滚。同一域同一时间只允许一个初始化（域级锁）。
@@ -33,7 +33,7 @@ wnode <domain>... @init [--json]
 多个域：
 
 ```bash
-wnode demo1 demo2 @init --json
+wnode demo1 demo2 @init --cqn
 ```
 
 输出是按参数顺序排列的数组，每个元素与上面的对象同形。

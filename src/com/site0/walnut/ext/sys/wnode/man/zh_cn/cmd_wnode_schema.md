@@ -5,10 +5,10 @@
 # 用法
 
 ```bash
-wnode <domain>... @schema [--reload-schema] [--json]
+wnode <domain>... @schema [--reload-schema] [--cqn]
   # <domain>         # 必填，要查看的域名；可以给 1-n 个
   # --reload-schema  # 默认只读已有 schema 缓存；带上才连库重算并写回
-  # --json           # JSON 输出开关
+  # --cqn           # JSON 输出格式开关
 ```
 
 默认（不带 `--reload-schema`）只读 `~/.dao/schema-cache/<dao>.schema.json` 的已有对象，不连库；没有缓存对象的 DAO 不列出。带 `--reload-schema` 时按 DAO 连库重算：成功项写新对象，失败项保留旧对象（没有旧对象就不写）。

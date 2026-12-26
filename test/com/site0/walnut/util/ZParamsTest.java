@@ -43,6 +43,30 @@ public class ZParamsTest {
     }
 
     @Test
+    public void test_long_boolchars() {
+        String[] args = Wlang.array("abc", "--avl", "hello");
+        ZParams params = ZParams.parse(args, "avl");
+        assertEquals(2, params.vals.length);
+        assertEquals("abc", params.vals[0]);
+        assertEquals("hello", params.vals[1]);
+
+        assertTrue(params.is("a"));
+        assertTrue(params.is("v"));
+        assertTrue(params.is("l"));
+    }
+
+    @Test
+    public void test_long_names() {
+        String[] args = Wlang.array("--src", "AAA", "--ok", "-ta", "haha");
+        ZParams params = ZParams.parse(args, null);
+        assertEquals(0, params.vals.length);
+
+        assertTrue(params.is("ok"));
+        assertEquals("AAA", params.get("src"));
+        assertEquals("haha", params.get("ta"));
+    }
+
+    @Test
     public void test_simple() {
         String[] args = Wlang.array("A", "-u", "B");
         ZParams params = ZParams.parse(args, null);
