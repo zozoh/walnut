@@ -9,7 +9,6 @@ tag=$image:$timestamp
 latest=$image:latest  
 
 
-#./gradlew clean lessc wtar
 mkdir build/docker/
 mkdir build/docker/walnut/
 mkdir build/docker/titanium/
