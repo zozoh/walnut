@@ -10,7 +10,7 @@ import com.site0.walnut.impl.box.JvmHdlParamArgs;
 import com.site0.walnut.impl.box.WnSystem;
 
 /**
- * {@code wnode @info <domain> [-reload-schema] [-force-check]}：
+ * {@code wnode <domain>... @info [--reload-schema] [--force-check]}：
  * 模拟 {@code /wnode/v1/info}，输出契约里的 data。
  */
 @JvmHdlParamArgs(value = "cqn", regex = "^(reload-schema|force-check)$")

@@ -5,11 +5,11 @@
 # 用法
 
 ```bash
-wnode <domain>... @info [-reload-schema] [-force-check] [-cqn]
+wnode <domain>... @info [--reload-schema] [--force-check] [--json]
   # <domain>         # 必填，要查看的域名；可以给 1-n 个
-  # -reload-schema   # 先重算这些域的 schema；默认读已有缓存，不连库
-  # -force-check     # 忽略 check-domain 缓存，强制重跑检测脚本
-  # -cqn             # JSON 输出格式开关
+  # --reload-schema  # 先重算这些域的 schema；默认读已有缓存，不连库
+  # --force-check    # 忽略 check-domain 缓存，强制重跑检测脚本
+  # --json           # JSON 输出开关
 ```
 
 一个域输出一个对象，多个域输出按参数顺序排列的数组。域名缺失或不合法时报 `e.wnode.info.bad_req`；域不存在时报 `e.wnode.info.domain_not_found`。
@@ -64,5 +64,5 @@ wnode <domain>... @info [-reload-schema] [-force-check] [-cqn]
 多个域时输出数组，每个元素与上面的对象同形，例如：
 
 ```bash
-wnode demo1 demo2 @info -cqn
+wnode demo1 demo2 @info --json
 ```

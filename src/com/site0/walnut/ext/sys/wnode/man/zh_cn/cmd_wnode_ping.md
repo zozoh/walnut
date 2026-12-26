@@ -5,7 +5,7 @@
 # 用法
 
 ```bash
-wnode @ping [-cqn]
+wnode @ping [--json]
 ```
 
 # 示例

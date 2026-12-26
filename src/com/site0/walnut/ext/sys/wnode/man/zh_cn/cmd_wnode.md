@@ -20,16 +20,18 @@ wnode demo1 demo2 @schema
 # 用法
 
 ```bash
-wnode @ping   [-cqn]
-wnode <domain>... @info   [-reload-schema] [-force-check] [-cqn]
-wnode <domain>... @schema [-reload-schema] [-cqn]
-wnode <domain>... @init   [-cqn]
+wnode @ping               [--json]
+wnode <domain>... @info   [--reload-schema] [--force-check] [--json]
+wnode <domain>... @schema [--reload-schema] [--json]
+wnode <domain>... @init   [--json]
 ```
 
+参数默认写作长名（`--xxx`），选项跟在 `@子命令` 后面。
+
 - `<domain>...`：必填，1-n 个域名。
-- `-reload-schema`：默认只读已有 schema 缓存，不连库；带此参数才连库重算并写回。
-- `-force-check`：忽略 `check-domain` 的一小时缓存，强制重跑检测脚本。
-- `-cqn` 等 JSON 输出参数与其它命令一致。
+- `--reload-schema`：默认只读已有 schema 缓存，不连库；带此参数才连库重算并写回。
+- `--force-check`：忽略 `check-domain` 的一小时缓存，强制重跑检测脚本。
+- `--json`：JSON 输出开关。
 - 输出的是契约里的 `data` 对象，不是带 `ok` 的 AjaxReturn 外壳。
 - `@info` / `@init` 指定多个域时输出数组（按参数顺序）；`@schema` 的输出始终带 `domains[]`。
 
