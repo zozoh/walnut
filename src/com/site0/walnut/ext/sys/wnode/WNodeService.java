@@ -52,8 +52,8 @@ public class WNodeService {
     public WNodeService(WnServiceHolder services) {
         this.services = services;
         this.schemas = new WNodeSchemaService(services);
-        this.inits = new WNodeInitService(services);
         this.domains = new WNodeDomainInfoService(services, schemas);
+        this.inits = new WNodeInitService(services, domains);
     }
 
     /**

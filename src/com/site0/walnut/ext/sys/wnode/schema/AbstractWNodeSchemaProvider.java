@@ -15,9 +15,6 @@ import com.site0.walnut.util.Ws;
  * 查询与行转换。
  * </p>
  *
- * <p>
- * TODO 目前是接口骨架，方言实现尚未完成（会抛 {@code e.wnode.not_implemented}）。
- * </p>
  */
 public abstract class AbstractWNodeSchemaProvider implements WNodeSchemaProvider {
 
@@ -33,8 +30,8 @@ public abstract class AbstractWNodeSchemaProvider implements WNodeSchemaProvider
     public WNodeSchemaDefinition load(Connection conn) throws SQLException {
         WNodeSchemaDefinition definition = new WNodeSchemaDefinition();
         this.loadDatabaseDefaults(conn, definition);
-        List<WNodeTableSchema> tables = this.loadTables(conn);
-        List<WNodeViewSchema> views = this.loadViews(conn);
+        List<WNodeTableSchema> tables = this.loadTables(conn, definition);
+        List<WNodeViewSchema> views = this.loadViews(conn, definition);
         definition.setTables(tables);
         definition.setViews(views);
         return definition;
@@ -50,11 +47,15 @@ public abstract class AbstractWNodeSchemaProvider implements WNodeSchemaProvider
     /**
      * 查询所有基础表（不含视图），返回已按表名排序、字段/索引/外键已按契约规则整理的 POJO。
      */
-    protected abstract List<WNodeTableSchema> loadTables(Connection conn) throws SQLException;
+    protected abstract List<WNodeTableSchema> loadTables(Connection conn,
+                                                         WNodeSchemaDefinition definition)
+            throws SQLException;
 
     /**
      * 查询所有视图（按视图名排序），返回 {@code {name, createSql}}。
      */
-    protected abstract List<WNodeViewSchema> loadViews(Connection conn) throws SQLException;
+    protected abstract List<WNodeViewSchema> loadViews(Connection conn,
+                                                       WNodeSchemaDefinition definition)
+            throws SQLException;
 
 }

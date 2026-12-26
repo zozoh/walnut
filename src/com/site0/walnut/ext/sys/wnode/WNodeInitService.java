@@ -1,12 +1,21 @@
 package com.site0.walnut.ext.sys.wnode;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.nutz.web.WebException;
 
 import com.site0.walnut.api.box.WnServiceHolder;
 import com.site0.walnut.api.err.Er;
+import com.site0.walnut.api.io.WnIo;
+import com.site0.walnut.api.io.WnObj;
+import com.site0.walnut.api.lock.WnLock;
+import com.site0.walnut.api.lock.WnLockApi;
+import com.site0.walnut.api.lock.WnLockFailException;
 import com.site0.walnut.ext.sys.wnode.bean.WNodeInitInfo;
+import com.site0.walnut.login.usr.WnUser;
+import com.site0.walnut.util.Wn;
+import com.site0.walnut.util.Ws;
 
 /**
  * {@code /wnode/v1/init} 的算法：用域主用户身份执行 {@code app init}。
@@ -15,19 +24,24 @@ import com.site0.walnut.ext.sys.wnode.bean.WNodeInitInfo;
  * 按现有 {@code app init} 的模板查找顺序找到模板并应用，完成后读取
  * {@code ~/.domain/domain.version.json} 返回 {@code {name, version, layout-fingerprint, init-at}}。
  * </p>
- *
- * <p>
- * TODO 目前是接口骨架，业务逻辑尚未实现（方法会抛 {@code e.wnode.not_implemented}）。
- * </p>
  */
 public class WNodeInitService {
 
     public static final String LOCK_PREFIX = "wnode:init:";
 
+    private static final long LOCK_DURATION_MS = 10L * 60L * 1000L;
+
     protected final WnServiceHolder services;
 
+    protected final WNodeDomainInfoService domains;
+
     public WNodeInitService(WnServiceHolder services) {
+        this(services, new WNodeDomainInfoService(services, new WNodeSchemaService(services)));
+    }
+
+    public WNodeInitService(WnServiceHolder services, WNodeDomainInfoService domains) {
         this.services = services;
+        this.domains = domains;
     }
 
     /**
@@ -55,11 +69,86 @@ public class WNodeInitService {
      *             {@code e.wnode.init.locked}
      */
     public List<WNodeInitInfo> init(List<String> domains) {
-        throw __notYet("init");
+        WnIo io = services.getIo();
+        List<WNodeInitInfo> results = new ArrayList<>();
+        for (String domain : domains) {
+            WNodeInitInfo info = WNodeIo.noSecurity(io, () -> __initOne(io, domain));
+            results.add(info);
+        }
+        return results;
     }
 
-    protected WebException __notYet(String method) {
-        return Er.create("e.wnode.not_implemented", "WNodeInitService." + method);
+    private WNodeInitInfo __initOne(WnIo io, String domain) {
+        WnUser owner = domains.checkOwner(domain);
+        WnLockApi lockApi = services.getLockApi();
+        WnLock lock;
+        try {
+            String lockOwner = __currentUserName();
+            lock = lockApi.tryLock(lockName(domain),
+                                   lockOwner,
+                                   "wnode init: " + domain,
+                                   LOCK_DURATION_MS);
+        }
+        catch (WnLockFailException e) {
+            throw Er.create("e.wnode.init.locked", domain);
+        }
+
+        try {
+            WNodeExec.Result re = WNodeExec.execAs(services, owner, "app init");
+            if (!Ws.isBlank(re.stderr)) {
+                throw Er.create("e.wnode.init.failed",
+                                domain + ": " + Ws.trim(re.stderr));
+            }
+
+            String home = __homePath(owner);
+            String versionPath = home + ".domain/domain.version.json";
+            WnObj oVer = io.fetch(null, versionPath);
+            if (null == oVer) {
+                throw Er.create("e.wnode.init.failed",
+                                domain + ": domain.version.json not found after app init");
+            }
+            WNodeIo.touch(io, oVer);
+
+            WNodeInitInfo info = domains.versionOf(domain);
+            if (Ws.isBlank(info.getVersion())) {
+                throw Er.create("e.wnode.init.failed",
+                                domain + ": empty version in domain.version.json");
+            }
+            return info;
+        }
+        catch (RuntimeException e) {
+            if (e instanceof WebException
+                && (((WebException) e).isKey("e.wnode.init.failed")
+                    || ((WebException) e).isKey("e.wnode.init.locked"))) {
+                throw e;
+            }
+            throw Er.create(e, "e.wnode.init.failed", domain + ": " + e.getMessage());
+        }
+        finally {
+            try {
+                lockApi.freeLock(lock);
+            }
+            catch (Exception ignored) {
+                // 释放失败不覆盖主流程结果
+            }
+        }
+    }
+
+    private static String __currentUserName() {
+        WnUser me = Wn.WC().getMe();
+        return null == me ? "wnode" : me.getName();
+    }
+
+    private static String __homePath(WnUser owner) {
+        String path = owner.getHomePath();
+        if (Ws.isBlank(path)) {
+            String grp = owner.getMainGroup();
+            path = "/home/" + (Ws.isBlank(grp) ? owner.getName() : grp);
+        }
+        if (!path.endsWith("/")) {
+            path += "/";
+        }
+        return path;
     }
 
 }

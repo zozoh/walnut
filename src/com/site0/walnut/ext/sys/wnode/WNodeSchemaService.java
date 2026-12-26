@@ -1,14 +1,31 @@
 package com.site0.walnut.ext.sys.wnode;
 
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
-import org.nutz.web.WebException;
+import javax.sql.DataSource;
 
 import com.site0.walnut.api.box.WnServiceHolder;
 import com.site0.walnut.api.err.Er;
+import com.site0.walnut.api.io.WnIo;
+import com.site0.walnut.api.io.WnObj;
+import com.site0.walnut.ext.sys.sql.WnDaoAuth;
+import com.site0.walnut.ext.sys.sql.WnDataSource;
 import com.site0.walnut.ext.sys.wnode.bean.WNodeDaoInfo;
 import com.site0.walnut.ext.sys.wnode.bean.WNodeSchemaDaoInfo;
+import com.site0.walnut.ext.sys.wnode.bean.WNodeSchemaDomainInfo;
 import com.site0.walnut.ext.sys.wnode.bean.WNodeSchemaInfo;
+import com.site0.walnut.ext.sys.wnode.schema.WNodeSchemaDefinition;
+import com.site0.walnut.ext.sys.wnode.schema.WNodeSchemaJson;
+import com.site0.walnut.ext.sys.wnode.schema.WNodeSchemaProvider;
+import com.site0.walnut.ext.sys.wnode.schema.WNodeSchemaProviders;
+import com.site0.walnut.login.usr.WnUser;
+import com.site0.walnut.util.Wn;
+import com.site0.walnut.util.Ws;
+import com.site0.walnut.util.Wsum;
 
 /**
  * 1.2 契约的 schema 描述对象：读取与重算。
@@ -22,12 +39,12 @@ import com.site0.walnut.ext.sys.wnode.bean.WNodeSchemaInfo;
  * <p>
  * 本类只管 schema 本身的读写与重算；域枚举、域主用户、HTTP 鉴权不在本类。
  * </p>
- *
- * <p>
- * TODO 目前是接口骨架，业务逻辑尚未实现（方法会抛 {@code e.wnode.not_implemented}）。
- * </p>
  */
 public class WNodeSchemaService {
+
+    private static final String DAO_SUFFIX = ".dao.json";
+
+    private static final String CACHE_DIR = ".dao/schema-cache/";
 
     protected final WnServiceHolder services;
 
@@ -57,7 +74,29 @@ public class WNodeSchemaService {
      * @return /wnode/v1/schema 的 data
      */
     public WNodeSchemaInfo schema(List<String> domainNames, boolean reloadSchema) {
-        throw __notYet("schema");
+        WnIo io = services.getIo();
+        return WNodeIo.noSecurity(io, () -> __schema(io, domainNames, reloadSchema));
+    }
+
+    private WNodeSchemaInfo __schema(WnIo io, List<String> domainNames, boolean reloadSchema) {
+        WNodeSchemaInfo data = new WNodeSchemaInfo();
+        data.setProtocol(WNodeService.PROTOCOL_SCHEMA);
+        data.setServerTime(WNodeTime.serverTime());
+
+        List<WNodeSchemaDomainInfo> domains = new ArrayList<>();
+        for (String domain : domainNames) {
+            String home = __homePath(domain);
+            List<WNodeSchemaDaoInfo> daos;
+            if (reloadSchema) {
+                daos = __refreshDomain(io, home, domain);
+            }
+            else {
+                daos = __readCachedDaos(io, home);
+            }
+            domains.add(new WNodeSchemaDomainInfo(domain, daos));
+        }
+        data.setDomains(domains);
+        return data;
     }
 
     /**
@@ -73,7 +112,65 @@ public class WNodeSchemaService {
      * @return 按 DAO 名列出的刷新结果 POJO
      */
     public List<WNodeSchemaDaoInfo> refreshDomain(String domain) {
-        throw __notYet("refreshDomain");
+        WnIo io = services.getIo();
+        return WNodeIo.noSecurity(io, () -> __refreshDomain(io, __homePath(domain), domain));
+    }
+
+    private List<WNodeSchemaDaoInfo> __refreshDomain(WnIo io, String home, String domain) {
+        List<String> names = __listDaoNames(io, home);
+        List<WNodeSchemaDaoInfo> list = new ArrayList<>();
+        for (String name : names) {
+            list.add(__refreshDao(io, home, name));
+        }
+        return list;
+    }
+
+    private WNodeSchemaDaoInfo __refreshDao(WnIo io, String home, String name) {
+        try {
+            WnDaoAuth daoAuth = __loadDaoAuth(io, home, name);
+            String url = daoAuth.getUrl();
+            WNodeSchemaProvider provider = WNodeSchemaProviders.of(url);
+            DataSource ds = WnDataSource.getDataSource(daoAuth);
+            WNodeSchemaDefinition definition;
+            try (Connection conn = ds.getConnection()) {
+                definition = provider.load(conn);
+            }
+
+            String json = WNodeSchemaJson.canonicalJson(definition);
+            byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+            // 在写对象之前先验证字节与规范文本一致（也保证失败时不动旧缓存）
+            if (!json.equals(new String(bytes, StandardCharsets.UTF_8))) {
+                throw Er.create("e.wnode.schema.dao_failed", "invalid canonical json charset");
+            }
+
+            String cachePath = home + CACHE_DIR + name + ".schema.json";
+            WnObj oFresh = WNodeIo.saveText(io, cachePath, json);
+
+            WNodeSchemaDaoInfo info = new WNodeSchemaDaoInfo();
+            info.setName(name);
+            info.setOk(true);
+            info.setType(WNodeSchemaProviders.typeOf(url));
+            info.setDatabase(WNodeSchemaProviders.databaseOf(url));
+            info.setHistory(daoAuth.getHistory());
+            info.setSchema(Wsum.sha1AsString(bytes));
+            info.setTables(definition.getTables().size());
+            info.setViews(definition.getViews().size());
+            info.setGlanceAt(WNodeTime.utc(oFresh.lastModified()));
+            info.setDefinition(definition);
+            return info;
+        }
+        catch (Exception e) {
+            WNodeSchemaDaoInfo fail = new WNodeSchemaDaoInfo();
+            fail.setName(name);
+            fail.setOk(false);
+            fail.setErrCode("e.wnode.schema.dao_failed");
+            String msg = e.getMessage();
+            if (Ws.isBlank(msg)) {
+                msg = e.getClass().getSimpleName();
+            }
+            fail.setMsg(msg);
+            return fail;
+        }
     }
 
     /**
@@ -90,7 +187,56 @@ public class WNodeSchemaService {
      * @return DAO 摘要 POJO 列表
      */
     public List<WNodeDaoInfo> summariesOf(String domain) {
-        throw __notYet("summariesOf");
+        WnIo io = services.getIo();
+        return WNodeIo.noSecurity(io, () -> __summariesOf(io, domain));
+    }
+
+    private List<WNodeDaoInfo> __summariesOf(WnIo io, String domain) {
+        String home = __homePath(domain);
+        List<WNodeSchemaDaoInfo> daos = __readCachedDaos(io, home);
+        List<WNodeDaoInfo> list = new ArrayList<>();
+        for (WNodeSchemaDaoInfo dao : daos) {
+            WNodeDaoInfo summary = new WNodeDaoInfo();
+            summary.setName(dao.getName());
+            summary.setType(dao.getType());
+            summary.setDatabase(dao.getDatabase());
+            summary.setHistory(dao.getHistory());
+            summary.setSchema(dao.getSchema());
+            summary.setTables(null == dao.getTables() ? 0 : dao.getTables());
+            summary.setViews(null == dao.getViews() ? 0 : dao.getViews());
+            summary.setGlanceAt(dao.getGlanceAt());
+            list.add(summary);
+        }
+        return list;
+    }
+
+    private List<WNodeSchemaDaoInfo> __readCachedDaos(WnIo io, String home) {
+        List<String> names = __listDaoNames(io, home);
+        List<WNodeSchemaDaoInfo> list = new ArrayList<>();
+        for (String name : names) {
+            String cachePath = home + CACHE_DIR + name + ".schema.json";
+            WnObj oCache = io.fetch(null, cachePath);
+            if (null == oCache) {
+                continue;
+            }
+            WNodeSchemaDefinition definition = io.readJson(oCache, WNodeSchemaDefinition.class);
+            WnDaoAuth daoAuth = __loadDaoAuth(io, home, name);
+            String url = daoAuth.getUrl();
+
+            WNodeSchemaDaoInfo info = new WNodeSchemaDaoInfo();
+            info.setName(name);
+            info.setOk(true);
+            info.setType(WNodeSchemaProviders.typeOf(url));
+            info.setDatabase(WNodeSchemaProviders.databaseOf(url));
+            info.setHistory(daoAuth.getHistory());
+            info.setSchema(Wsum.sha1AsString(io.readBytes(oCache)));
+            info.setTables(null == definition.getTables() ? 0 : definition.getTables().size());
+            info.setViews(null == definition.getViews() ? 0 : definition.getViews().size());
+            info.setGlanceAt(WNodeTime.utc(oCache.lastModified()));
+            info.setDefinition(definition);
+            list.add(info);
+        }
+        return list;
     }
 
     /**
@@ -101,11 +247,55 @@ public class WNodeSchemaService {
      * @return DAO 名列表
      */
     public List<String> listDaoNames(String domain) {
-        throw __notYet("listDaoNames");
+        WnIo io = services.getIo();
+        return WNodeIo.noSecurity(io, () -> __listDaoNames(io, __homePath(domain)));
     }
 
-    protected WebException __notYet(String method) {
-        return Er.create("e.wnode.not_implemented", "WNodeSchemaService." + method);
+    private List<String> __listDaoNames(WnIo io, String home) {
+        WnObj oDaoHome = io.fetch(null, home + ".dao/");
+        if (null == oDaoHome) {
+            return new ArrayList<>();
+        }
+        List<WnObj> children = io.getChildren(oDaoHome, null);
+        List<String> names = new ArrayList<>();
+        if (null != children) {
+            for (WnObj child : children) {
+                if (!child.isFILE()) {
+                    continue;
+                }
+                String nm = child.name();
+                if (nm.length() > DAO_SUFFIX.length() && nm.endsWith(DAO_SUFFIX)) {
+                    names.add(nm.substring(0, nm.length() - DAO_SUFFIX.length()));
+                }
+            }
+        }
+        Collections.sort(names);
+        return names;
+    }
+
+    private WnDaoAuth __loadDaoAuth(WnIo io, String home, String name) {
+        String path = home + ".dao/" + name + ".dao.json";
+        WnObj oDao = io.fetch(null, path);
+        if (null == oDao) {
+            throw Er.create("e.wnode.schema.dao_failed", "missing dao config: " + name);
+        }
+        WnDaoAuth daoAuth = io.readJson(oDao, WnDaoAuth.class);
+        if (null == daoAuth || Ws.isBlank(daoAuth.getUrl())) {
+            throw Er.create("e.wnode.schema.dao_failed", "invalid dao config: " + name);
+        }
+        return daoAuth;
+    }
+
+    private String __homePath(String domain) {
+        WnUser owner = services.getLoginApi().getUser(domain);
+        String path = null == owner ? null : owner.getHomePath();
+        if (Ws.isBlank(path)) {
+            path = "/home/" + domain;
+        }
+        if (!path.endsWith("/")) {
+            path += "/";
+        }
+        return path;
     }
 
 }

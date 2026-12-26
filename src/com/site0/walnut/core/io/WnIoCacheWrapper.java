@@ -24,6 +24,7 @@ import com.site0.walnut.api.lock.WnLockApi;
 import com.site0.walnut.core.WnIoMappingFactory;
 import com.site0.walnut.core.cache.WnIoCache;
 import com.site0.walnut.util.Wn;
+import com.site0.walnut.util.Ws;
 
 public class WnIoCacheWrapper extends AbstractWnIoWrapper {
 
@@ -362,6 +363,12 @@ public class WnIoCacheWrapper extends AbstractWnIoWrapper {
 
     @Override
     public WnObj createIfExists(WnObj p, String path, WnRace race) {
+        // 这个操作会先删后建，旧对象的 id 不再属于该路径；先把路径缓存里的旧对象摘掉，
+        // 否则新对象已经建好，紧接着的 check/fetch 还可能命中旧对象。
+        WnObj old = this.fetch(p, path);
+        if (null != old) {
+            cache.removeFromCache(old);
+        }
         WnObj o = super.createIfExists(p, path, race);
         cache.removeFromCache(o.parent());
         return o;
@@ -401,6 +408,12 @@ public class WnIoCacheWrapper extends AbstractWnIoWrapper {
 
     @Override
     public WnObj createIfExists(WnObj p, WnObj o) {
+        if (!Ws.isBlank(o.name())) {
+            WnObj old = this.fetch(p, o.name());
+            if (null != old) {
+                cache.removeFromCache(old);
+            }
+        }
         WnObj o2 = super.createIfExists(p, o);
         cache.removeFromCache(o2.parent());
         return o2;

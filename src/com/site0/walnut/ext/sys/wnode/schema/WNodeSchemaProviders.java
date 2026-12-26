@@ -1,6 +1,8 @@
 package com.site0.walnut.ext.sys.wnode.schema;
 
-import com.site0.walnut.api.err.Er;
+import java.util.Locale;
+
+import com.site0.walnut.util.Ws;
 
 /**
  * 根据 JDBC URL 选择数据库 schema 查询实现。
@@ -11,9 +13,6 @@ import com.site0.walnut.api.err.Er;
  * {@code jdbc:mysql://127.0.0.1:3306/demo} → {@code mysql} / {@code demo}）。
  * </p>
  *
- * <p>
- * TODO 目前是接口骨架，业务逻辑尚未实现（方法会抛 {@code e.wnode.not_implemented}）。
- * </p>
  */
 public final class WNodeSchemaProviders {
 
@@ -23,7 +22,11 @@ public final class WNodeSchemaProviders {
      * @return schema 查询实现（默认 MySQL）
      */
     public static WNodeSchemaProvider of(String jdbcUrl) {
-        throw __notYet("of");
+        String type = typeOf(jdbcUrl);
+        if ("postgresql".equalsIgnoreCase(type)) {
+            return new WNodePgsqlSchemaProvider();
+        }
+        return new WNodeMysqlSchemaProvider();
     }
 
     /**
@@ -32,7 +35,18 @@ public final class WNodeSchemaProviders {
      * @return JDBC 协议类型名，如 {@code mysql}、{@code postgresql}
      */
     public static String typeOf(String jdbcUrl) {
-        throw __notYet("typeOf");
+        if (Ws.isBlank(jdbcUrl)) {
+            return null;
+        }
+        String url = jdbcUrl.trim();
+        if (!url.regionMatches(true, 0, "jdbc:", 0, 5)) {
+            return null;
+        }
+        int pos = url.indexOf(':', 5);
+        if (pos < 0) {
+            return null;
+        }
+        return url.substring(5, pos).toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -41,11 +55,29 @@ public final class WNodeSchemaProviders {
      * @return URL 里的数据库名（去掉查询参数）
      */
     public static String databaseOf(String jdbcUrl) {
-        throw __notYet("databaseOf");
-    }
-
-    private static RuntimeException __notYet(String method) {
-        return Er.create("e.wnode.not_implemented", "WNodeSchemaProviders." + method);
+        if (Ws.isBlank(jdbcUrl)) {
+            return null;
+        }
+        String url = jdbcUrl.trim();
+        int p = url.indexOf("://");
+        if (p < 0) {
+            return null;
+        }
+        int start = p + 3;
+        int slash = url.indexOf('/', start);
+        if (slash < 0) {
+            return null;
+        }
+        int end = slash + 1;
+        while (end < url.length()) {
+            char c = url.charAt(end);
+            if ('?' == c || ';' == c) {
+                break;
+            }
+            end++;
+        }
+        String name = url.substring(slash + 1, end);
+        return Ws.isBlank(name) ? null : name;
     }
 
     private WNodeSchemaProviders() {}

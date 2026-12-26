@@ -15,7 +15,7 @@ wnode @ping [--cqn]
 {
   "serverTime": "2026-12-19T08:00:00",  // 服务器当前时间（UTC，不带 Z）
   "walnut": {                           // 本机 Walnut 版本信息
-    "version": "16.47",                 // 版本号
+    "version": "16.48",                 // 版本号
     "alias": "DEV"                      // 版本代号
   }
 }
