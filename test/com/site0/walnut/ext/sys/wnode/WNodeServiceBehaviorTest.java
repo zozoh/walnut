@@ -6,7 +6,6 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.Collections;
@@ -38,8 +37,7 @@ import com.site0.walnut.util.Wn;
  * WNodeService 的行为验收测试：域信息、schema 缓存、check-domain、init（锁、touch）。
  *
  * <p>
- * 这些测试依赖 Walnut 测试环境（Mongo/Redis）；不连真正的 MySQL/PG 数据库（重算路径
- * 的方言查询另有测试）。
+ * 这些测试依赖 Walnut 测试环境（Mongo/Redis）；不连真正的 MySQL/PG 数据库（重算路径 的方言查询另有测试）。
  * </p>
  */
 public class WNodeServiceBehaviorTest extends BaseBoxTest {
@@ -195,7 +193,9 @@ public class WNodeServiceBehaviorTest extends BaseBoxTest {
     private static String checkScript(String probe) {
         return "sys.out.println(JSON.stringify({"
                + "ok: true,"
-               + " data: {probe: '" + probe + "', account: sys.getAccountName()}"
+               + " data: {probe: '"
+               + probe
+               + "', account: sys.getAccountName()}"
                + "}));";
     }
 
@@ -296,12 +296,14 @@ public class WNodeServiceBehaviorTest extends BaseBoxTest {
     public void test_schema_refresh_failure_keeps_old_cache() throws Exception {
         String domain = "demo";
         addDomain(domain);
-        write("/home/" + domain + "/.dao/default.dao.json",
+        write("/home/"
+              + domain
+              + "/.dao/default.dao.json",
               "{"
-              + "\"url\":\"jdbc:mysql://127.0.0.1:1/nope?connectTimeout=1000&socketTimeout=1000\","
-              + "\"username\":\"demo\","
-              + "\"password\":\"secret\""
-              + "}");
+                                          + "\"url\":\"jdbc:mysql://127.0.0.1:1/nope?connectTimeout=1000&socketTimeout=1000\","
+                                          + "\"username\":\"demo\","
+                                          + "\"password\":\"secret\""
+                                          + "}");
         String cachePath = "/home/" + domain + "/.dao/schema-cache/default.schema.json";
         write(cachePath, SCHEMA_JSON);
         byte[] before = io.readBytes(io.check(null, cachePath));
@@ -325,12 +327,16 @@ public class WNodeServiceBehaviorTest extends BaseBoxTest {
     // ----------------------------------------------------------------
 
     private void writeInitTemplate(String domain) {
-        write("/home/" + domain + "/.domain/init/" + domain + ".init",
+        write("/home/"
+              + domain
+              + "/.domain/init/"
+              + domain
+              + ".init",
               "@DIR .domain/\n"
-              + "@FILE .domain/domain.version.json\n"
-              + "%COPY:\n"
-              + "{\"version\":\"1.1.17\",\"layout-fingerprint\":\"fp-init-001\"}\n"
-              + "%END%\n");
+                         + "@FILE .domain/domain.version.json\n"
+                         + "%COPY:\n"
+                         + "{\"version\":\"1.1.17\",\"layout-fingerprint\":\"fp-init-001\"}\n"
+                         + "%END%\n");
     }
 
     @Test

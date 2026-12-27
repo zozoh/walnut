@@ -12,12 +12,6 @@ import java.util.List;
 
 import org.junit.Test;
 
-import com.site0.walnut.ext.sys.wnode.schema.WNodeColumnSchema;
-import com.site0.walnut.ext.sys.wnode.schema.WNodeForeignKeySchema;
-import com.site0.walnut.ext.sys.wnode.schema.WNodeIndexSchema;
-import com.site0.walnut.ext.sys.wnode.schema.WNodeSchemaDefinition;
-import com.site0.walnut.ext.sys.wnode.schema.WNodeTableSchema;
-import com.site0.walnut.ext.sys.wnode.schema.WNodeViewSchema;
 import com.site0.walnut.util.WnConfig;
 
 /**
