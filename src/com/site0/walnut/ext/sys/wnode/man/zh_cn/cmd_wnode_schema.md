@@ -7,11 +7,11 @@
 ```bash
 wnode <domain>... @schema [--reload-schema] [--cqn]
   # <domain>         # 必填，要查看的域名；可以给 1-n 个
-  # --reload-schema  # 默认只读已有 schema 缓存；带上才连库重算并写回
+  # --reload-schema  # 默认只读未过期缓存；带上才强制连库重算并写回
   # --cqn           # JSON 输出格式开关
 ```
 
-默认（不带 `--reload-schema`）只读 `~/.dao/schema-cache/<dao>.schema.json` 的已有对象，不连库；没有缓存对象的 DAO 不列出。带 `--reload-schema` 时按 DAO 连库重算：成功项写新对象，失败项保留旧对象（没有旧对象就不写）。
+默认（不带 `--reload-schema`）只读 `~/.dao/schema-cache/<dao>.schema.json` 的已有且未过期对象，不连库；没有可用缓存对象的 DAO 不列出。带 `--reload-schema` 时按 DAO 连库重算：成功项写新对象，失败项保留旧对象（没有旧对象就不写）。写缓存时把对象的 `expi` 设为生成时间后 2 小时，过期对象视为不存在。
 
 省略域名时报 `e.wnode.schema.bad_req`。
 

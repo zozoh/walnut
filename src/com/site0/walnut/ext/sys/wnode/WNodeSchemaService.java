@@ -23,6 +23,7 @@ import com.site0.walnut.ext.sys.wnode.schema.WNodeSchemaJson;
 import com.site0.walnut.ext.sys.wnode.schema.WNodeSchemaProvider;
 import com.site0.walnut.ext.sys.wnode.schema.WNodeSchemaProviders;
 import com.site0.walnut.login.usr.WnUser;
+import com.site0.walnut.util.Wn;
 import com.site0.walnut.util.Ws;
 import com.site0.walnut.util.Wsum;
 
@@ -33,6 +34,7 @@ import com.site0.walnut.util.Wsum;
  * 每个 DAO 对应 {@code ~/.dao/schema-cache/<name>.schema.json}，其内容就是契约里的
  * {@code definition}（规范 JSON：UTF-8 无 BOM、对象键按 UTF-8 字节序、数组按规定排序、
  * 无多余空白/注释/末尾换行）。{@code daos[].schema} 是文件内容字节的 SHA1。
+ * 缓存对象的 {@code expi} 是生成时间后 2 小时；过期对象视为不存在。
  * </p>
  *
  * <p>
@@ -45,6 +47,11 @@ public class WNodeSchemaService {
 
     private static final String CACHE_DIR = ".dao/schema-cache/";
 
+    /**
+     * schema 缓存对象的最长存活时间；写入缓存时把对象的 {@code expi} 设为生成时间加这个值。
+     */
+    public static final long CACHE_TTL_MS = 2L * 60L * 60L * 1000L;
+
     protected final WnServiceHolder services;
 
     public WNodeSchemaService(WnServiceHolder services) {
@@ -56,7 +63,7 @@ public class WNodeSchemaService {
      *
      * <p>
      * {@code reloadSchema=false}：只读 {@code ~/.dao/schema-cache/<dao>.schema.json}
-     * 已有对象，不连库；没有 schema 缓存对象的 DAO 不列出。
+     * 已有且未过期的对象，不连库；没有可用 schema 缓存对象的 DAO 不列出。
      * </p>
      *
      * <p>
@@ -99,7 +106,7 @@ public class WNodeSchemaService {
     }
 
     /**
-     * 重算一个域的全部 DAO（{@code /info?reload-schema=true} 用）。
+     * 强制重算一个域的全部 DAO。
      *
      * <p>
      * 与 {@link #schema(List, boolean)} 的 {@code daos[]} 同形，返回每个 DAO 的结果，成功项带
@@ -143,7 +150,7 @@ public class WNodeSchemaService {
             }
 
             String cachePath = home + CACHE_DIR + name + ".schema.json";
-            WnObj oFresh = WNodeIo.saveText(io, cachePath, json);
+            WnObj oFresh = WNodeIo.saveText(io, cachePath, json, CACHE_TTL_MS);
 
             WNodeSchemaDaoInfo info = new WNodeSchemaDaoInfo();
             info.setName(name);
@@ -173,13 +180,14 @@ public class WNodeSchemaService {
     }
 
     /**
-     * 读取一个域的数据源摘要，供 {@code /info} 默认路径使用，不连库。
+     * 读取一个域的数据源摘要，供 {@code /info} 默认路径使用。
      *
      * <p>
      * 按 {@code ~/.dao/*.dao.json} 列出域定义的全部 DAO；每项含
-     * {@code name, type, database, history}。有 schema 缓存时再填
-     * {@code schema, tables, views, glanceAt}；没有缓存时这三项为 0、摘要与时间为 {@code null}。
-     * 每项不含 {@code definition}，也不含 {@code ok}。
+     * {@code name, type, database, history}。有未过期的 schema 缓存时，直接使用并填入
+     * {@code schema, tables, views, glanceAt}；没有缓存或缓存已过期时，先按 DAO 连库生成
+     * schema 再填这些字段。生成失败时这些字段缺省（计数为 0）。每项不含
+     * {@code definition}，也不含 {@code ok}。
      * </p>
      *
      * @param domain
@@ -187,11 +195,18 @@ public class WNodeSchemaService {
      * @return DAO 摘要 POJO 列表
      */
     public List<WNodeDaoInfo> summariesOf(String domain) {
-        WnIo io = services.getIo();
-        return WNodeIo.noSecurity(io, () -> __summariesOf(io, domain));
+        return this.summariesOf(domain, false);
     }
 
-    private List<WNodeDaoInfo> __summariesOf(WnIo io, String domain) {
+    /**
+     * 同 {@link #summariesOf(String)}；{@code reloadSchema=true} 时本次强制重算全部 DAO。
+     */
+    public List<WNodeDaoInfo> summariesOf(String domain, boolean reloadSchema) {
+        WnIo io = services.getIo();
+        return WNodeIo.noSecurity(io, () -> __summariesOf(io, domain, reloadSchema));
+    }
+
+    private List<WNodeDaoInfo> __summariesOf(WnIo io, String domain, boolean reloadSchema) {
         String home = __homePath(domain);
         List<String> names = __listDaoNames(io, home);
         List<WNodeDaoInfo> list = new ArrayList<>();
@@ -206,7 +221,13 @@ public class WNodeSchemaService {
 
             String cachePath = home + CACHE_DIR + name + ".schema.json";
             WnObj oCache = io.fetch(null, cachePath);
-            if (null != oCache) {
+            boolean valid = !reloadSchema && __isCacheValid(io, oCache);
+            if (reloadSchema || !valid) {
+                __refreshDao(io, home, name);
+                oCache = io.fetch(null, cachePath);
+                valid = __isCacheValid(io, oCache);
+            }
+            if (valid) {
                 WNodeSchemaDefinition definition = io.readJson(oCache,
                                                                 WNodeSchemaDefinition.class);
                 summary.setSchema(Wsum.sha1AsString(io.readBytes(oCache)));
@@ -229,7 +250,7 @@ public class WNodeSchemaService {
         for (String name : names) {
             String cachePath = home + CACHE_DIR + name + ".schema.json";
             WnObj oCache = io.fetch(null, cachePath);
-            if (null == oCache) {
+            if (null == oCache || !__isCacheValid(io, oCache)) {
                 continue;
             }
             WNodeSchemaDefinition definition = io.readJson(oCache, WNodeSchemaDefinition.class);
@@ -250,6 +271,31 @@ public class WNodeSchemaService {
             list.add(info);
         }
         return list;
+    }
+
+    /**
+     * 缓存对象只有在 {@code expi} 未到时才可用；旧版本没写 {@code expi} 的缓存，按生成时间
+     * 补一份（{@code lm + 2h}），超过两小时同样视为不存在。
+     */
+    private boolean __isCacheValid(WnIo io, WnObj oCache) {
+        if (null == oCache) {
+            return false;
+        }
+        long now = Wn.now();
+        long expi = oCache.expireTime();
+        if (expi > 0) {
+            return expi > now;
+        }
+        long lm = oCache.lastModified();
+        if (lm <= 0) {
+            return false;
+        }
+        expi = lm + CACHE_TTL_MS;
+        if (expi <= now) {
+            return false;
+        }
+        io.setBy(oCache.id(), "expi", expi, true);
+        return true;
     }
 
     /**

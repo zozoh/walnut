@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
+import org.nutz.json.Json;
+import org.nutz.json.JsonFormat;
 import org.nutz.lang.util.NutMap;
 import org.nutz.web.WebException;
 
@@ -30,6 +32,7 @@ import com.site0.walnut.ext.sys.wnode.bean.WNodeSchemaInfo;
 import com.site0.walnut.login.session.WnSession;
 import com.site0.walnut.login.usr.WnSimpleUser;
 import com.site0.walnut.login.usr.WnUser;
+import com.site0.walnut.util.WnConfig;
 import com.site0.walnut.util.Wlang;
 import com.site0.walnut.util.Wn;
 
@@ -37,7 +40,8 @@ import com.site0.walnut.util.Wn;
  * WNodeService 的行为验收测试：域信息、schema 缓存、check-domain、init（锁、touch）。
  *
  * <p>
- * 这些测试依赖 Walnut 测试环境（Mongo/Redis）；不连真正的 MySQL/PG 数据库（重算路径 的方言查询另有测试）。
+ * 这些测试依赖 Walnut 测试环境（Mongo/Redis）；schema 自动生成路径共用 test.properties 里的
+ * MySQL 测试库（方言查询另有测试）。
  * </p>
  */
 public class WNodeServiceBehaviorTest extends BaseBoxTest {
@@ -182,23 +186,93 @@ public class WNodeServiceBehaviorTest extends BaseBoxTest {
         }
     }
 
+    private String testDaoJson(String history) {
+        WnConfig conf = new WnConfig("test.properties");
+        NutMap bean = new NutMap();
+        bean.put("url", conf.get("jdbc-url"));
+        bean.put("username", conf.get("jdbc-username"));
+        bean.put("password", conf.get("jdbc-password"));
+        if (null != history) {
+            bean.put("history", history);
+        }
+        return Json.toJson(bean, JsonFormat.compact());
+    }
+
     @Test
-    public void test_info_lists_dao_configs_without_schema_cache() {
+    public void test_info_generates_missing_schema_cache_with_expiry() throws Exception {
         String domain = "demo";
         addDomain(domain);
-        write("/home/" + domain + "/.dao/default.dao.json", DAO_JSON);
+        write("/home/" + domain + "/.dao/default.dao.json",
+              testDaoJson("~/.domain/hislog.json"));
+        String cachePath = "/home/" + domain + "/.dao/schema-cache/default.schema.json";
 
+        long before = Wn.now();
         WNodeInfo info = service.info(domain, false, false);
+        long after = Wn.now();
+
         assertEquals(1, info.getDaos().size());
         WNodeDaoInfo dao = info.getDaos().get(0);
         assertEquals("default", dao.getName());
         assertEquals("mysql", dao.getType());
-        assertEquals("demo", dao.getDatabase());
-        assertEquals("~/.domain/hislog.json", dao.getHistory());
-        assertNull(dao.getSchema());
-        assertNull(dao.getGlanceAt());
-        assertEquals(0, dao.getTables());
-        assertEquals(0, dao.getViews());
+        assertNotNull("missing schema cache should be generated", dao.getSchema());
+        assertNotNull(dao.getGlanceAt());
+
+        WnObj oCache = io.check(null, cachePath);
+        assertEquals(sha1Hex(io.readBytes(oCache)), dao.getSchema());
+        assertEquals(WNodeTime.utc(oCache.lastModified()), dao.getGlanceAt());
+        long expi = oCache.expireTime();
+        assertTrue("generated cache must carry expi", expi > 0);
+        assertTrue("cache expiry should be at least now + 2h",
+                   expi >= before + WNodeSchemaService.CACHE_TTL_MS);
+        assertTrue("cache expiry should not exceed now + 2h",
+                   expi <= after + WNodeSchemaService.CACHE_TTL_MS);
+    }
+
+    @Test
+    public void test_info_reuses_valid_schema_cache_without_database() throws Exception {
+        String domain = "demo";
+        addDomain(domain);
+        write("/home/" + domain + "/.dao/default.dao.json",
+              testDaoJson("~/.domain/hislog.json"));
+
+        WNodeInfo first = service.info(domain, false, false);
+        String cachePath = "/home/" + domain + "/.dao/schema-cache/default.schema.json";
+        byte[] cacheBytes = io.readBytes(io.check(null, cachePath));
+        long cacheLm = io.check(null, cachePath).lastModified();
+
+        // 缓存有效时不连库：把 DAO 改成连不上的地址，仍应得到旧摘要
+        write("/home/" + domain + "/.dao/default.dao.json",
+              "{"
+              + "\"url\":\"jdbc:mysql://127.0.0.1:1/nope?connectTimeout=1000&socketTimeout=1000\","
+              + "\"username\":\"demo\","
+              + "\"password\":\"secret\""
+              + "}");
+        WNodeInfo second = service.info(domain, false, false);
+
+        assertEquals(1, second.getDaos().size());
+        assertEquals(first.getDaos().get(0).getSchema(), second.getDaos().get(0).getSchema());
+        assertTrue(Arrays.equals(cacheBytes, io.readBytes(io.check(null, cachePath))));
+        assertEquals(cacheLm, io.check(null, cachePath).lastModified());
+    }
+
+    @Test
+    public void test_info_regenerates_expired_schema_cache() throws Exception {
+        String domain = "demo";
+        addDomain(domain);
+        write("/home/" + domain + "/.dao/default.dao.json", testDaoJson(null));
+        String cachePath = "/home/" + domain + "/.dao/schema-cache/default.schema.json";
+
+        WNodeInfo first = service.info(domain, false, false);
+        WnObj oldCache = io.check(null, cachePath);
+        long oldLm = oldCache.lastModified();
+        Wlang.sleep(20);
+        io.setBy(oldCache.id(), "expi", Wn.now() - 1000L, true);
+
+        WNodeInfo second = service.info(domain, false, false);
+        WnObj newCache = io.check(null, cachePath);
+        assertTrue("expired cache should be regenerated", newCache.lastModified() > oldLm);
+        assertTrue(newCache.expireTime() > Wn.now());
+        assertEquals(first.getDaos().get(0).getSchema(), second.getDaos().get(0).getSchema());
     }
 
     // ----------------------------------------------------------------

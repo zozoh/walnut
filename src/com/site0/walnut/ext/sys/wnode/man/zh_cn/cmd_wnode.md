@@ -29,7 +29,7 @@ wnode <domain>... @init   [--cqn]
 参数默认写作长名（`--xxx`），选项跟在 `@子命令` 后面。
 
 - `<domain>...`：必填，1-n 个域名。
-- `--reload-schema`：默认只读已有 schema 缓存，不连库；带此参数才连库重算并写回。
+- `--reload-schema`：强制连库重算并写回 schema；`@info` 默认复用未过期缓存，缺失或过期才自动生成，`@schema` 默认只读已有未过期缓存、不连库。
 - `--force-check`：忽略 `check-domain` 的一小时缓存，强制重跑检测脚本。
 - `--cqn`：JSON 输出格式开关（与 `-cqn` 等价）。
 - 输出的是契约里的 `data` 对象，不是带 `ok` 的 AjaxReturn 外壳。

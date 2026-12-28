@@ -76,9 +76,9 @@ public class WNodeService {
      * 查看域信息。<code>/wnode/v1/info</code> 与 <code>wnode @info</code> 的 data。
      *
      * <p>
-     * {@code reloadSchema=true} 时先按 DAO 重算该域的 schema（成功写新对象，失败保留旧对象），
-     * 再组装摘要；{@code reloadSchema=false} 时不连库，只读已有 schema 缓存。 {@code forceCheck=true} 时忽略
-     * check-domain 的一小时缓存，强制重新执行检测脚本。
+     * {@code reloadSchema=true} 时强制按 DAO 重算该域的 schema（成功写新对象，失败保留旧对象），
+     * 再组装摘要；{@code reloadSchema=false} 时优先使用未过期缓存，缓存缺失或过期才按 DAO
+     * 连库生成并写回。{@code forceCheck=true} 时忽略 check-domain 的一小时缓存，强制重新执行检测脚本。
      * </p>
      *
      * @param domain
@@ -91,11 +91,7 @@ public class WNodeService {
      */
     public WNodeInfo info(String domain, boolean reloadSchema, boolean forceCheck) {
         String dmn = WNodeNames.checkDomain(domain, "e.wnode.info.bad_req");
-
-        if (reloadSchema) {
-            schemas.refreshDomain(dmn);
-        }
-        return domains.info(dmn, forceCheck);
+        return domains.info(dmn, reloadSchema, forceCheck);
     }
 
     /**

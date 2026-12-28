@@ -56,6 +56,24 @@ final class WNodeIo {
         return touch(io, o);
     }
 
+    /**
+     * 有则覆盖内容，无则创建；成功后刷新 {@code lm} 并写入 {@code expi = now + ttlMs}。
+     */
+    static WnObj saveText(WnIo io, String path, String text, long ttlMs) {
+        WnObj o = io.fetch(null, path);
+        if (null == o) {
+            o = io.createIfExists(null, path, WnRace.FILE);
+        }
+        io.writeText(o, text);
+        long now = Wn.now();
+        org.nutz.lang.util.NutMap meta = Wlang.map("lm", now);
+        if (ttlMs > 0) {
+            meta.put("expi", now + ttlMs);
+        }
+        io.appendMeta(o, meta);
+        return io.checkById(o.id());
+    }
+
     private WNodeIo() {}
 
 }

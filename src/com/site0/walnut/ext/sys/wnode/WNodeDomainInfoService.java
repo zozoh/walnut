@@ -58,8 +58,9 @@ public class WNodeDomainInfoService {
     }
 
     /**
-     * 组装 {@code /wnode/v1/info} 的 data（schema 摘要不在这里重算，默认读缓存；
-     * 需要重算时由 {@code WNodeService.info} 先调 {@link WNodeSchemaService#refreshDomain(String)}）。
+     * 组装 {@code /wnode/v1/info} 的 data。schema 摘要默认使用未过期缓存，缓存缺失或过期时
+     * 由 {@link WNodeSchemaService#summariesOf(String, boolean)} 补生成；{@code reloadSchema=true}
+     * 时本次强制重算。
      *
      * <p>
      * 字段：protocol, serverTime, walnut, name, version, layout-fingerprint, init-at,
@@ -73,11 +74,18 @@ public class WNodeDomainInfoService {
      * @return /wnode/v1/info 的 data
      */
     public WNodeInfo info(String domain, boolean forceCheck) {
-        WnIo io = services.getIo();
-        return WNodeIo.noSecurity(io, () -> __info(io, domain, forceCheck));
+        return this.info(domain, false, forceCheck);
     }
 
-    private WNodeInfo __info(WnIo io, String domain, boolean forceCheck) {
+    /**
+     * 同 {@link #info(String, boolean)}，可指定是否强制重算 schema。
+     */
+    public WNodeInfo info(String domain, boolean reloadSchema, boolean forceCheck) {
+        WnIo io = services.getIo();
+        return WNodeIo.noSecurity(io, () -> __info(io, domain, reloadSchema, forceCheck));
+    }
+
+    private WNodeInfo __info(WnIo io, String domain, boolean reloadSchema, boolean forceCheck) {
         WnUser owner = checkOwner(domain);
         WNodeInitInfo ver = __versionOf(io, domain, owner);
 
@@ -92,7 +100,7 @@ public class WNodeDomainInfoService {
 
         WnRoleLoader rl = services.getLoginApi().roleLoader(null);
         info.setOwner(owner.toBean(rl));
-        info.setDaos(schemas.summariesOf(domain));
+        info.setDaos(schemas.summariesOf(domain, reloadSchema));
         info.setCheckDomain(this.checkDomain(domain, forceCheck));
         return info;
     }

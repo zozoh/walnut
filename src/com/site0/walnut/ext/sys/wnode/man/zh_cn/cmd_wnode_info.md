@@ -7,14 +7,14 @@
 ```bash
 wnode <domain>... @info [--reload-schema] [--force-check] [--cqn]
   # <domain>         # 必填，要查看的域名；可以给 1-n 个
-  # --reload-schema  # 先重算这些域的 schema；默认读已有缓存，不连库
+  # --reload-schema  # 强制重算这些域的 schema；默认复用未过期缓存，缺失/过期才自动生成
   # --force-check    # 忽略 check-domain 缓存，强制重跑检测脚本
   # --cqn           # JSON 输出格式开关
 ```
 
 一个域输出一个对象，多个域输出按参数顺序排列的数组。域名缺失或不合法时报 `e.wnode.info.bad_req`；域不存在时报 `e.wnode.info.domain_not_found`。
 
-`daos[]` 按 `~/.dao/*.dao.json` 列出该域的全部 DAO，默认不连库。有 schema 缓存的 DAO 带 `schema`、`tables`、`views`、`glanceAt`；没有缓存的 DAO 仍列出，但只有 `name`、`type`、`database`、`history`，其它字段省略。带 `--reload-schema` 会先重算并写缓存。
+`daos[]` 按 `~/.dao/*.dao.json` 列出该域的全部 DAO。每个 DAO 有未过期的 schema 缓存就用缓存；缓存缺失或过期时，先连库生成并写回缓存。schema 缓存对象的 `expi` 是生成时间后 2 小时。生成失败时 DAO 仍列出，但只有 `name`、`type`、`database`、`history`，其它字段省略。带 `--reload-schema` 会强制重算并写缓存。
 
 # 权限
 
@@ -28,7 +28,7 @@ wnode <domain>... @info [--reload-schema] [--force-check] [--cqn]
   "protocol": "WN-NODE-INFO/1",         // 响应协议
   "serverTime": "2026-12-19T08:00:00",  // 服务器当前时间（UTC，不带 Z）
   "walnut": {                           // 本机 Walnut 版本信息
-    "version": "16.49",                 // 版本号
+    "version": "16.50",                 // 版本号
     "alias": "DEV"                      // 版本代号
   },
   "name": "demo",                       // 域名
@@ -41,7 +41,7 @@ wnode <domain>... @info [--reload-schema] [--force-check] [--cqn]
     "roles": { "demo": "ADMIN" },       // 该用户在各个组的角色
     "mainRole": "ADMIN"                 // 主组角色
   },
-  "daos": [                             // 域定义的全部 DAO；没有 schema 缓存的只带前四个基础字段
+  "daos": [                             // 域定义的全部 DAO；schema 生成失败时只带前四个基础字段
     {
       "name": "default",                // DAO 名
       "type": "mysql",                  // JDBC URL 的协议类型
