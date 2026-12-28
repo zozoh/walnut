@@ -182,6 +182,25 @@ public class WNodeServiceBehaviorTest extends BaseBoxTest {
         }
     }
 
+    @Test
+    public void test_info_lists_dao_configs_without_schema_cache() {
+        String domain = "demo";
+        addDomain(domain);
+        write("/home/" + domain + "/.dao/default.dao.json", DAO_JSON);
+
+        WNodeInfo info = service.info(domain, false, false);
+        assertEquals(1, info.getDaos().size());
+        WNodeDaoInfo dao = info.getDaos().get(0);
+        assertEquals("default", dao.getName());
+        assertEquals("mysql", dao.getType());
+        assertEquals("demo", dao.getDatabase());
+        assertEquals("~/.domain/hislog.json", dao.getHistory());
+        assertNull(dao.getSchema());
+        assertNull(dao.getGlanceAt());
+        assertEquals(0, dao.getTables());
+        assertEquals(0, dao.getViews());
+    }
+
     // ----------------------------------------------------------------
     // check-domain
     // ----------------------------------------------------------------

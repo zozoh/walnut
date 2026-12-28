@@ -14,6 +14,8 @@ wnode <domain>... @info [--reload-schema] [--force-check] [--cqn]
 
 一个域输出一个对象，多个域输出按参数顺序排列的数组。域名缺失或不合法时报 `e.wnode.info.bad_req`；域不存在时报 `e.wnode.info.domain_not_found`。
 
+`daos[]` 按 `~/.dao/*.dao.json` 列出该域的全部 DAO，默认不连库。有 schema 缓存的 DAO 带 `schema`、`tables`、`views`、`glanceAt`；没有缓存的 DAO 仍列出，但只有 `name`、`type`、`database`、`history`，其它字段省略。带 `--reload-schema` 会先重算并写缓存。
+
 # 权限
 
 `root` / `wnode` 组的成员及以上可查任意域；其他用户必须是所查每个域对应组的 `ADMIN`。
@@ -26,7 +28,7 @@ wnode <domain>... @info [--reload-schema] [--force-check] [--cqn]
   "protocol": "WN-NODE-INFO/1",         // 响应协议
   "serverTime": "2026-12-19T08:00:00",  // 服务器当前时间（UTC，不带 Z）
   "walnut": {                           // 本机 Walnut 版本信息
-    "version": "16.48",                 // 版本号
+    "version": "16.49",                 // 版本号
     "alias": "DEV"                      // 版本代号
   },
   "name": "demo",                       // 域名
@@ -39,7 +41,7 @@ wnode <domain>... @info [--reload-schema] [--force-check] [--cqn]
     "roles": { "demo": "ADMIN" },       // 该用户在各个组的角色
     "mainRole": "ADMIN"                 // 主组角色
   },
-  "daos": [                             // 已有 schema 缓存的 DAO 摘要；没有缓存的不列
+  "daos": [                             // 域定义的全部 DAO；没有 schema 缓存的只带前四个基础字段
     {
       "name": "default",                // DAO 名
       "type": "mysql",                  // JDBC URL 的协议类型

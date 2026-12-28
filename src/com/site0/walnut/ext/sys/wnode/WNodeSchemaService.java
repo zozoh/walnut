@@ -173,12 +173,13 @@ public class WNodeSchemaService {
     }
 
     /**
-     * 读取一个域已有的 schema 缓存摘要，供 {@code /info} 默认路径使用，不连库。
+     * 读取一个域的数据源摘要，供 {@code /info} 默认路径使用，不连库。
      *
      * <p>
-     * 只列「已经有 schema 缓存对象」的 DAO；每项含
-     * {@code name, type, database, history, schema, tables, views, glanceAt}，不含
-     * {@code definition}，也不含 {@code ok}。
+     * 按 {@code ~/.dao/*.dao.json} 列出域定义的全部 DAO；每项含
+     * {@code name, type, database, history}。有 schema 缓存时再填
+     * {@code schema, tables, views, glanceAt}；没有缓存时这三项为 0、摘要与时间为 {@code null}。
+     * 每项不含 {@code definition}，也不含 {@code ok}。
      * </p>
      *
      * @param domain
@@ -192,18 +193,31 @@ public class WNodeSchemaService {
 
     private List<WNodeDaoInfo> __summariesOf(WnIo io, String domain) {
         String home = __homePath(domain);
-        List<WNodeSchemaDaoInfo> daos = __readCachedDaos(io, home);
+        List<String> names = __listDaoNames(io, home);
         List<WNodeDaoInfo> list = new ArrayList<>();
-        for (WNodeSchemaDaoInfo dao : daos) {
+        for (String name : names) {
+            WnDaoAuth daoAuth = __loadDaoAuth(io, home, name);
+            String url = daoAuth.getUrl();
             WNodeDaoInfo summary = new WNodeDaoInfo();
-            summary.setName(dao.getName());
-            summary.setType(dao.getType());
-            summary.setDatabase(dao.getDatabase());
-            summary.setHistory(dao.getHistory());
-            summary.setSchema(dao.getSchema());
-            summary.setTables(null == dao.getTables() ? 0 : dao.getTables());
-            summary.setViews(null == dao.getViews() ? 0 : dao.getViews());
-            summary.setGlanceAt(dao.getGlanceAt());
+            summary.setName(name);
+            summary.setType(WNodeSchemaProviders.typeOf(url));
+            summary.setDatabase(WNodeSchemaProviders.databaseOf(url));
+            summary.setHistory(daoAuth.getHistory());
+
+            String cachePath = home + CACHE_DIR + name + ".schema.json";
+            WnObj oCache = io.fetch(null, cachePath);
+            if (null != oCache) {
+                WNodeSchemaDefinition definition = io.readJson(oCache,
+                                                                WNodeSchemaDefinition.class);
+                summary.setSchema(Wsum.sha1AsString(io.readBytes(oCache)));
+                summary.setTables(null == definition || null == definition.getTables()
+                        ? 0
+                        : definition.getTables().size());
+                summary.setViews(null == definition || null == definition.getViews()
+                        ? 0
+                        : definition.getViews().size());
+                summary.setGlanceAt(WNodeTime.utc(oCache.lastModified()));
+            }
             list.add(summary);
         }
         return list;
