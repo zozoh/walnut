@@ -77,7 +77,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "2.1"
+VERSION = "2.2"
 
 # ============================================================
 # 定位: 脚本所在目录与其上一级（Walnut 仓库根）
@@ -306,7 +306,13 @@ VERSION_INFO = {"version": None, "alias": "--", "jar": None, "image": IMG_TAG}
 
 
 def prepare_version():
+    """按当前 pom.xml 重算版本号。
+
+    主流程开头读一次（--info 与表头用），git pull 之后再读一次：pull 可能带来
+    新的 pom.xml，不重读就会一直用拉取前的旧版本（#519：mvn 按新 pom 出
+    walnut-<新>.jar，dist 还去找 walnut-<旧>.jar，必然失败）。"""
     global JAR_VER
+    VERSION_INFO["alias"] = "--"  # 重置：新 pom 万一没有 description，别残留旧别名
     pom = D_WN / "pom.xml"
     tree = ET.parse(str(pom))
     root = tree.getroot()
@@ -339,8 +345,16 @@ def calc_mnt_file_allow():
 # ============================================================
 # 拉代码
 # ============================================================
+def _git_out(args):
+    """跑一条只读 git 命令取 stdout；失败返回空串（只用于提示，不影响构建）"""
+    r = subprocess.run(["git", "-C", str(D_WN)] + args,
+                       capture_output=True, text=True)
+    return (r.stdout or "").strip() if r.returncode == 0 else ""
+
+
 def do_git():
     """拉取本仓库（Walnut）。"""
+    head_before = _git_out(["rev-parse", "HEAD"])
     cmd = ["git", "-C", str(D_WN), "pull", "--ff-only"]
     print("git:> %s" % " ".join(cmd))
     r = subprocess.run(cmd)
@@ -348,6 +362,13 @@ def do_git():
         print("!!! git pull 失败 (exit=%s)" % r.returncode)
         print("!!! 本地有未提交修改或与远端分叉时，先把工作区处理干净再重试")
         sys.exit(1)
+    # pull 也可能更新构建脚本自身：本次进程已加载旧代码（含旧版本号读法），
+    # 只能提示再跑一轮，别让人以为新版逻辑已经生效
+    head_after = _git_out(["rev-parse", "HEAD"])
+    if head_before and head_after and head_before != head_after:
+        touched = _git_out(["diff", "--name-only", head_before, head_after, "--", "build/"])
+        if any(Path(x.strip()).name == "wn4j-make.py" for x in touched.splitlines()):
+            print(" -- 构建脚本自身已随拉取更新，本次仍用旧脚本；跑完后再执行一次以用上新版")
 
 
 # ============================================================
@@ -433,6 +454,9 @@ def do_dist():
     jar = D_WN_TARGET / ("walnut-%s.jar" % JAR_VER)
     if not jar.exists():
         print("!!! 找不到编译产物: %s" % jar)
+        got = sorted(x.name for x in D_WN_TARGET.glob("walnut-*.jar"))
+        if got:
+            print("!!! target/ 里实际是: %s" % ", ".join(got))
         print("!!! 请先运行: python build/wn4j-make.py --mvn")
         sys.exit(1)
 
@@ -733,6 +757,12 @@ print(HR)
 
 if IS["git"]:
     do_git()
+    # pull 可能带来新 pom.xml：版本号必须按拉取后的重算（#519），
+    # 后面的 mvn 出的 jar 名、dist 找的 jar、version.json、镜像回滚 tag 都靠它
+    ver_before = JAR_VER
+    prepare_version()
+    if JAR_VER != ver_before:
+        print("> 版本号已随拉取更新: %s -> %s" % (ver_before, JAR_VER))
     sw("git")
 if IS["clear"]:
     do_clear()
