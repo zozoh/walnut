@@ -173,6 +173,24 @@ public class WNodeV1HttpTest {
     }
 
     @Test
+    public void test_allow_ips_does_not_fall_back_to_forwarded_addr_for_hostname_peer() {
+        String auth = "Bearer secret-token";
+        String path = "/wnode/v1/ping";
+        conf.set("wnode-allow-ips", "127.0.0.1");
+
+        // remoteHost 不是 IP 字面量时，不能回退到可能被 X-Forwarded-For 改写的 remoteAddr
+        MockWnMvcRequest hostnamePeer = MockWnMvcRequest.builder()
+                                                        .method("GET")
+                                                        .path(path)
+                                                        .remoteHost("workstation.local")
+                                                        .remoteAddr("127.0.0.1")
+                                                        .header("X-Forwarded-For", "127.0.0.1")
+                                                        .header("Authorization", auth)
+                                                        .build();
+        assertFailure(dispatch(hostnamePeer), "e.wnode.auth.not_allowed");
+    }
+
+    @Test
     public void test_config_disabled_and_invalid() throws Exception {
         String auth = "Bearer secret-token";
         String path = "/wnode/v1/ping";

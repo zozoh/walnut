@@ -214,19 +214,11 @@ public abstract class AbstractWNodeV1Controller extends AbstractWnController {
     }
 
     private static String peerAddress(WnMvcRequest req) {
+        // 只使用连接的真实对端地址（Jetty: remoteSocketAddress.getHostString）。
+        // 不回退 getRemoteAddr()：它可能是由反代头（如 X-Forwarded-For）改写的值，
+        // 不能作为来源白名单的依据。
         String host = req.getRemoteHost();
-        String addr = req.getRemoteAddr();
-        if (parseIp(host) != null) {
-            return host.trim();
-        }
-        // Mock/部分容器 getRemoteHost 返回主机名；有 IP 形态的地址时用地址，避免 DNS 与反代头影响
-        if (parseIp(addr) != null) {
-            return addr.trim();
-        }
-        if (!Ws.isBlank(host)) {
-            return host.trim();
-        }
-        return null == addr ? null : addr.trim();
+        return Ws.isBlank(host) ? null : host.trim();
     }
 
     private static boolean isAllowed(String peer, Set<InetAddress> allowed) {

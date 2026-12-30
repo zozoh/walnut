@@ -79,7 +79,16 @@ public class WNodeInitService {
     }
 
     private WNodeInitInfo __initOne(WnIo io, String domain) {
-        WnUser owner = domains.checkOwner(domain);
+        WnUser owner;
+        try {
+            owner = domains.checkOwner(domain);
+        }
+        catch (WebException e) {
+            if (e.isKey("e.wnode.info.domain_not_found")) {
+                throw Er.create("e.wnode.init.domain_not_found", domain);
+            }
+            throw e;
+        }
         WnLockApi lockApi = services.getLockApi();
         WnLock lock;
         try {

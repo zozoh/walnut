@@ -222,7 +222,13 @@ public class WNodeSchemaService {
             String cachePath = home + CACHE_DIR + name + ".schema.json";
             WnObj oCache = io.fetch(null, cachePath);
             boolean valid = !reloadSchema && __isCacheValid(io, oCache);
-            if (reloadSchema || !valid) {
+            if (reloadSchema) {
+                WNodeSchemaDaoInfo refreshed = __refreshDao(io, home, name);
+                oCache = io.fetch(null, cachePath);
+                // 强制重算失败时不能把仍然有效的旧缓存当作本次重算结果。
+                valid = null != refreshed && refreshed.isOk() && __isCacheValid(io, oCache);
+            }
+            else if (!valid) {
                 __refreshDao(io, home, name);
                 oCache = io.fetch(null, cachePath);
                 valid = __isCacheValid(io, oCache);
