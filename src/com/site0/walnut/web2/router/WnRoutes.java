@@ -30,6 +30,10 @@ import com.site0.walnut.web2.controller.ObjUpdateController;
 import com.site0.walnut.web2.controller.SwitchSessionController;
 import com.site0.walnut.web2.controller.WebRootController;
 import com.site0.walnut.web2.controller.httpapi.HttpApiController;
+import com.site0.walnut.web2.controller.wnode.WNodeV1InfoController;
+import com.site0.walnut.web2.controller.wnode.WNodeV1InitController;
+import com.site0.walnut.web2.controller.wnode.WNodeV1PingController;
+import com.site0.walnut.web2.controller.wnode.WNodeV1SchemaController;
 import com.site0.walnut.web2.filter.atpath.SessionCheckFilter;
 import com.site0.walnut.web2.filter.atpath.AsUsrFilter;
 import com.site0.walnut.web2.support.WnLoginAuthLookup;
@@ -103,6 +107,12 @@ public final class WnRoutes {
         // /api/?/** = 旧 旧 HTTP API 模块 唯一入口；类级 WnAsUsr("root") → headFilter
         // AsUsrFilter("root").
         _m.route(_ANY, "/api/?/**", HttpApiController.class, root, none);
+
+        // wnode 1.2 节点本机接口：令牌、来源与开关由控制器自己检查。
+        _m.route(_ANY, "/wnode/v1/ping", WNodeV1PingController.class, none, none);
+        _m.route(_ANY, "/wnode/v1/info", WNodeV1InfoController.class, none, none);
+        _m.route(_ANY, "/wnode/v1/schema", WNodeV1SchemaController.class, none, none);
+        _m.route(_ANY, "/wnode/v1/init", WNodeV1InitController.class, none, none);
 
         // Matching is first-registered-first: the catch-all must stay last.
         _m.route(new WnMvcHttpMethod[]{WnMvcHttpMethod.ANY},

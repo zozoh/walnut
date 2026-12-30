@@ -549,9 +549,9 @@ public class Jetty08ObjTest {
                             ObjContentController.class,
                             ObjSaveTextController.class,
                             ObjSaveStreamController.class};
-        // 18（RM-NUTZ-06/07，/a/login 已合并）+ 2（chse/兜底）+ 9（RM-NUTZ-08，/o/find 弃用删除）+ 1（RM-NUTZ-09 /api/?/**）= 30
-        assertEquals(30, factory.mapping().patterns().size());
-        assertEquals("/**", factory.mapping().patterns().get(29));
+        // 18（RM-NUTZ-06/07，/a/login 已合并）+ 2（chse/兜底）+ 9（RM-NUTZ-08，/o/find 弃用删除）+ 1（RM-NUTZ-09 /api/?/**）+ 4（wnode /wnode/v1/*）= 34
+        assertEquals(34, factory.mapping().patterns().size());
+        assertEquals("/**", factory.mapping().patterns().get(33));
         for (int i = 0; i < paths.length; i++) {
             assertEquals(paths[i],
                          types[i],

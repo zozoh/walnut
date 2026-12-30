@@ -16,5 +16,6 @@ import com.site0.walnut.web2.controller.AppLoadFallbackTest;
 @Suite.SuiteClasses({Jetty05ChainTest.class, Jetty06SwitchSessionTest.class, Jetty07AppTest.class,
                      Jetty08ObjTest.class, Jetty09HttpApiTest.class, Jetty16CorsTest.class,
                      WnHttpRangeWritersTest.class, AppLoadFallbackTest.class,
+                     WNodeV1HttpTest.class,
                      AllBgtTest.class})
 public class AllWeb2Test {}

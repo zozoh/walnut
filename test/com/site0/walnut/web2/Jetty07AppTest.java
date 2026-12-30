@@ -462,10 +462,10 @@ public class Jetty07AppTest {
                 AppGetMyInfoController.class, AppSysAjaxLogoutController.class, AppLookupController.class};
         // 2026-11-10 路由合并：/a/login 与 /a/login/** 并为一条（AppLoginPageController 折叠 302），
         // 19 → 18；RM-NUTZ-08 追加 9 条 /o/* 路由（/o/find 弃用删除）、RM-NUTZ-09 追加 1 条
-        // /api/?/** 路由后：18 + chse + 兜底 + 9 + 1 = 30，兜底仍在最后
-        assertEquals(30, factory.mapping().patterns().size());
+        // /api/?/**，wnode 1.2 追加 4 条 /wnode/v1/* 路由：18 + chse + 兜底 + 9 + 1 + 4 = 34，兜底仍在最后
+        assertEquals(34, factory.mapping().patterns().size());
         assertEquals("/u/ajax/chse", factory.mapping().patterns().get(0));
-        assertEquals("/**", factory.mapping().patterns().get(29));
+        assertEquals("/**", factory.mapping().patterns().get(33));
         // 2026-11-10 用户裁定收紧：读操作入口 GET-only——
         // 严格 GET（无 CORS）：POST/OPTIONS 都落兜底
         java.util.Set<String> getStrict = new java.util.HashSet<>(Arrays.asList("/a/open/demo/main",
