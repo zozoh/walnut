@@ -19,7 +19,7 @@
 
 - 优先用工作区 MCP 的 `mcp__wn__junit`（`project=walnut`，可加 `class_name` / `method`）；
 - 没有 MCP 才 `mvn -o test -Dtest=<类名>`；全量已知有红（Mongo/本地路径），先跑基线，别把既存红当自己改坏；
-- 判绿看**用例计数**，`junit` 的 `exit` 恒为 0；
+- 判绿可直接看 `exit`（0 绿；有用例失败或指定测试未匹配到用例时为非 0），也可核对**用例计数**；
 - `test/` 下 `Abstract*Test` 必须声明 `abstract`，否则被实例化出一堆 NPE 假红；
 - 集成/验收用例在 `atest/`（`bin\at-run.exe --only WN-AT-xxx`；JSON 用例，见 `atest/README.md`）。
 
