@@ -16,7 +16,7 @@ public class cmd_o extends JvmFilterExecutor<OContext, OFilter> {
 
     @Override
     protected ZParams parseParams(String[] args) {
-        return ZParams.parse(args, "cqnl", "^(noexists)$");
+        return ZParams.parse(args, "cqnl");
     }
 
     @Override
@@ -30,8 +30,9 @@ public class cmd_o extends JvmFilterExecutor<OContext, OFilter> {
         fc.subKey = fc.params.getString("subkey", "children");
 
         int mode = 0;
-        String noexists = fc.params.get("noexists");
-        if (!Ws.isBlank(noexists)) {
+        if (fc.params.has("noexists")) {
+            // 不带参数时 getString 返回 ""，按契约默认走 ignore（for #520）
+            String noexists = fc.params.getString("noexists");
             if ("null".equals(noexists)) {
                 mode |= Wn.Cmd.NOEXISTS_NULL;
             } else {

@@ -3,6 +3,7 @@ package com.site0.walnut.ext.data.o;
 import org.junit.runner.RunWith;
 import org.junit.runners.Suite;
 
+import com.site0.walnut.ext.data.o.hdl.o_createTest;
 import com.site0.walnut.ext.data.o.hdl.o_removeTest;
 import com.site0.walnut.ext.data.o.util.WnPopsTest;
 
@@ -13,5 +14,7 @@ import com.site0.walnut.ext.data.o.util.WnPopsTest;
  */
 @RunWith(Suite.class)
 @Suite.SuiteClasses({WnPopsTest.class,
+                     cmd_oTest.class,
+                     o_createTest.class,
                      o_removeTest.class})
 public class AllCmdObjTest {}

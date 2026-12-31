@@ -17,11 +17,11 @@ o [options] [[@filter filter-args...]...]
 # 对象的哪个键用来存储 children，默认为 children
 # 对于 @json/ajax/tree 这样的子命令，会用到这个设置
 [-subkey children]
-# 如何处理不存在的路径
+# 如何处理不存在的路径（-noexists 不带参数时默认按 ignore 处理）
 #  null   : 标记 null
 #  ignore : 忽略
-# 默认的，会抛错
-[-noexists null|ignore]
+# 不带 -noexists 选项时，默认抛错
+[-noexists [null|ignore]]
 ```
 
 # 过滤器列表

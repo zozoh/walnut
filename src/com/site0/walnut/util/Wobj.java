@@ -89,7 +89,9 @@ public class Wobj {
             }
             if (canMatchPath) {
                 for (WnObj o : list) {
-                    o.path();
+                    if (null != o) {
+                        o.path();
+                    }
                 }
             }
         }
@@ -138,6 +140,11 @@ public class Wobj {
                                                         Map<String, NutBean> memo) {
         List<NutBean> list2 = new ArrayList<>(list.size());
         for (NutBean o : list) {
+            // 支持 -noexists null 产生的占位元素，原样保留为 JSON null（for #520）
+            if (null == o) {
+                list2.add(null);
+                continue;
+            }
             String id = o.getString(idKey);
             // 阻止无限递归
             if (memo.containsKey(id)) {

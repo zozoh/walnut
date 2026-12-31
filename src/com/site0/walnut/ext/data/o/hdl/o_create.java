@@ -149,11 +149,40 @@ public class o_create extends OFilter {
 
                 WnObj obj = new WnIoObj();
                 obj.putAll(meta);
-                obj.putDefault("race", race);
                 WnObj o;
                 if (isUpsert) {
-                    o = sys.io.createIfNoExists(oP, obj);
+                    String nm = meta.getString("nm");
+                    if (Ws.isBlank(nm)) {
+                        // 未指定 nm 无法判断是否存在，按原样创建
+                        obj.putDefault("race", race);
+                        o = sys.io.create(oP, obj);
+                    } else {
+                        // 支持 nm 为相对 -p 的嵌套路径（如 sub/a.txt），拆出目标叶名与父目录
+                        String targetAph = Wn.normalizeFullPath(
+                            (nm.startsWith("/") || nm.startsWith("~")) ? nm : (oP.path() + "/" + nm),
+                            sys);
+                        int slash = targetAph.lastIndexOf('/');
+                        String leafNm = slash >= 0 ? targetAph.substring(slash + 1) : targetAph;
+                        String parentAph = slash > 0 ? targetAph.substring(0, slash) : "/";
+                        obj.put("nm", leafNm);
+
+                        WnObj existing = sys.io.fetch(null, targetAph);
+                        if (null != existing) {
+                            // 存在则覆盖传入的 meta 字段：保留 id、原 race 与子树，未传入字段保留（for #520）
+                            obj.remove("race");
+                            sys.io.appendMeta(existing, obj);
+                            o = existing;
+                        } else {
+                            // 不存在：-race 仅作为新建默认值；嵌套路径的父目录链按需创建
+                            obj.putDefault("race", race);
+                            WnObj pDir = oP.path().equals(parentAph)
+                                         ? oP
+                                         : sys.io.createIfNoExists(null, parentAph, WnRace.DIR);
+                            o = sys.io.create(pDir, obj);
+                        }
+                    }
                 } else {
+                    obj.putDefault("race", race);
                     o = sys.io.create(oP, obj);
                 }
                 fc.add(o);
