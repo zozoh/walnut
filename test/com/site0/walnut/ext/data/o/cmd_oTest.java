@@ -11,7 +11,6 @@ import org.junit.Test;
 import org.nutz.json.Json;
 
 import com.site0.walnut.BaseBoxTest;
-import com.site0.walnut.api.io.WnObj;
 import com.site0.walnut.api.io.WnRace;
 import com.site0.walnut.util.Wn;
 import com.site0.walnut.util.ZParams;
@@ -20,10 +19,12 @@ import com.site0.walnut.util.ZParams;
  * cmd_o 顶层参数契约测试：-noexists
  *
  * 目标契约见 man/zh_cn/cmd_o.md 与 issue #520：
- * - 不传 -noexists：路径不存在时默认抛错（e.io.noexist）
- * - -noexists null：不存在的路径在上下文中标记为 null
- * - -noexists ignore：忽略不存在的路径
- * - -noexists 不带参数（在段末或后接其他选项）：默认按 ignore 处理
+ * <ol>
+ * <li> 不传 -noexists：路径不存在时默认抛错（e.io.noexist）
+ * <li> -noexists null：不存在的路径在上下文中标记为 null
+ * <li> -noexists ignore：忽略不存在的路径
+ * <li> -noexists 不带参数（在段末或后接其他选项）：默认按 ignore 处理
+ * <ol>
  */
 public class cmd_oTest extends BaseBoxTest {
 
